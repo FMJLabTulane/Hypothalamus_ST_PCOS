@@ -2,99 +2,66 @@
 # The following set of code is a description of the analysis performed in the 
 # paper entitled "enter name of paper here"
 # Author Fahd Qadir FMJ Lab Tulane University, Schoool of Medicine
-# Date code was written: 11/16/2022
+# Date code was written: 03/23/2022
 # R version 4.2.1 (2019-12-12) 'Funny-Looking Kid'
 
-# LOAD LIBRARIES ####
-# Restart Rstudio or R
-# make sure a Rtools version is installed that supports your current versin of R
-install.packages('ggplot2')
-install.packages('cowplot')
-install.packages('Matrix')
-install.packages('ggridges')
-install.packages('ggrepel')
-install.packages('dplyr')
-#install.packages('Seurat')
-install.packages('plotly')
-install.packages('clustree')
-install.packages('patchwork')
-install.packages('future')
-install.packages("devtools")
-install.packages("rlang")
-install.packages("pROC")
-install.packages("Seurat")
+#!/usr/bin/env Rscript
+# 01_install_packages.R - Install ALL required packages
+# Run ONCE after fresh R installation with Rtools45
 
-if (!requireNamespace("BiocManager", quietly = TRUE))
-  install.packages("BiocManager")
-BiocManager::install(version = "3.18")
+cat("Installing packages...\n\n")
 
-BiocManager::install(c('BiocGenerics', 'DelayedArray', 'DelayedMatrixStats',
-                       'limma', 'lme4', 'S4Vectors', 'SingleCellExperiment',
-                       'SummarizedExperiment', 'batchelor', 'HDF5Array',
-                       'terra', 'ggrastr'), force = TRUE)
+# CRAN packages
+cran_pkgs <- c(
+  "Seurat", "SeuratObject", "harmony", "Signac", "qs", "arrow",
+  "ggplot2", "ggrepel", "cowplot", "patchwork", "viridis", "viridisLite",
+  "RColorBrewer", "circlize", "dplyr", "tidyr", "readr", "tidyverse",
+  "data.table", "stringr", "Matrix", "ggridges", "plotly", "clustree",
+  "future", "hdf5r", "R.utils", "devtools", "ragg", "reticulate",
+  "SoupX", "leiden", "gprofiler2", "Rcpp"
+)
 
-BiocManager::install(c("EnhancedVolcano", "DoubletFinder", "glmGamPoi",
-                       "GOSemSim", "org.Hs.eg.db", "AnnotationHub",
-                       "GenomeInfoDb", "MeSHDbi", "clusterProfiler",
-                       "dittoSeq", "escape", "ComplexHeatmap", "DropletUtils", 
-                       "Nebulosa", "hdf5r", "scDblFinder", "JASPAR2020",
-                       "TFBSTools", "motifmatchr", "GreenleafLab/chromVAR",
-                       "EnrichmentBrowser"),
-                     dependencies = T, force = TRUE)
+install.packages(cran_pkgs, repos = "https://cran.rstudio.com", Ncpus = 4)
 
-BiocManager::install("clusterProfiler")
+# Bioconductor
+if (!require("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+BiocManager::install(version = "3.21", ask = FALSE, update = FALSE)
 
-# Pando compatible
-remotes::install_version(package = 'Seurat', version = package_version('4.3.0.1'))
-devtools::install_version("SeuratObject", version = "4.1.4", repos = "http://cran.us.r-project.org")
-devtools::install_version("Signac", version = "1.11.0", repos = "http://cran.us.r-project.org")
+bioc_pkgs <- c(
+  "scDblFinder", "EnsDb.Hsapiens.v86", "GenomeInfoDb", "glmGamPoi",
+  "GOSemSim", "org.Hs.eg.db", "AnnotationHub", "MeSHDbi",
+  "clusterProfiler", "DOSE", "dittoSeq", "escape", "EnrichmentBrowser",
+  "ComplexHeatmap", "Nebulosa", "DropletUtils", "EnhancedVolcano",
+  "JASPAR2020", "TFBSTools", "BSgenome.Hsapiens.UCSC.hg38",
+  "motifmatchr", "chromVAR", "BiocParallel", "DESeq2", "limma",
+  "edgeR", "SingleCellExperiment", "SpatialExperiment"
+)
 
-BiocManager::install("scDblFinder", dependencies = T, force = TRUE)
-BiocManager::install("HDO.db")
+BiocManager::install(bioc_pkgs, ask = FALSE, update = FALSE)
 
-# install Seurat from Github (automatically updates sctransform)
-setRepositories(ind=1:3) # needed to automatically install Bioconductor dependencies
-install.packages("Signac")
-BiocManager::install(c('BSgenome.Hsapiens.UCSC.hg38', 'EnsDb.Hsapiens.v86'))
-install.packages("devtools")
-devtools::install_github("satijalab/seurat", ref = "develop")
-devtools::install_github("satijalab/sctransform", ref = "develop", force = TRUE)
-devtools::install_github('cole-trapnell-lab/monocle3')
-devtools::install_github("yanlinlin82/ggvenn")
-devtools::install_github("gaospecial/ggVennDiagram")
-remotes::install_github('chris-mcginnis-ucsf/DoubletFinder')
-install.packages("harmony")
-install.packages('SoupX')
-install.packages('tidyverse')
-install.packages("viridis")
-install.packages("circlize")
-install.packages("scCustomize")
-install.packages("archive")
-install.packages("R.utils")
-install.packages("qs")
-install.packages("ggseqlogo", force = TRUE)
-install.packages('fastmap', force = TRUE)
-devtools::install_github('satijalab/seurat-data')
-devtools::install_github('quadbiolab/Pando')
-usethis::create_github_token()
+# GitHub packages
+if (!require("remotes")) install.packages("remotes")
 
-#devtools::install_github("stuart-lab/signac", ref = "develop", force = TRUE)
-BiocManager::install(c("GenomicRanges", force = TRUE))
-BiocManager::install(c("Gviz", "GenomicRanges", "rtracklayer"))
-devtools::install_github("cole-trapnell-lab/cicero-release", ref = "monocle3")
-remotes::install_github('satijalab/seurat-wrappers')
-remove.packages("ggplot2")
-install.packages("ggplot2", repos = "https://cran.rstudio.com", type = "binary")
+remotes::install_github('cole-trapnell-lab/monocle3', upgrade = "never")
+remotes::install_github('chris-mcginnis-ucsf/DoubletFinder', upgrade = "never")
+remotes::install_github('yanlinlin82/ggvenn', upgrade = "never")
+remotes::install_github('gaospecial/ggVennDiagram', upgrade = "never")
+remotes::install_github('quadbiolab/Pando', upgrade = "never")
+remotes::install_github('cole-trapnell-lab/cicero-release', ref = "monocle3", upgrade = "never")
+remotes::install_github('satijalab/seurat-wrappers', upgrade = "never")
 
+cat("\n✓ Installation complete\n")
 
-# Run the following code once you have Seurat installed
+# 02_load_libraries.R
+# Source this at the start of every analysis: source("02_load_libraries.R")
+
 suppressPackageStartupMessages({
   library(ggplot2)
   library(ggrepel)
   library(leiden)
   library(stringr)
   library(hdf5r)
-  #library(SoupX)
+  library(SoupX)
   library(Rcpp)
   library(cowplot)
   library(Matrix)
@@ -130,7 +97,6 @@ suppressPackageStartupMessages({
   library(viridis)
   library(ComplexHeatmap)
   library(circlize)
-  #library(scCustomize)
   library(Nebulosa)
   library(DropletUtils)
   library(ggvenn)
@@ -143,993 +109,4437 @@ suppressPackageStartupMessages({
   library(BSgenome.Hsapiens.UCSC.hg38)
   library(motifmatchr)
   library(chromVAR)
-  #library(SeuratWrappers)
   library(cicero)
   library(BiocParallel)
-  #library(ggseqlogo)
   library(DESeq2)
-  #library(Pando)
-  # Set global environment parameter par-proc
-  # options(future.globals.maxSize = 8000 * 1024^2)
+  library(Pando)
   library(ragg)
   library(gprofiler2)
-  library(SeuratData)
-  set.seed(1234)
+  library(arrow)
+  library(MAST)
 })
+
+options(future.globals.maxSize = Inf)
 set.seed(1234)
 
-# Python env
-if(.Platform$OS.type == "windows") Sys.setenv(PATH= paste("C:/Users/mqadir/AppData/Local/r-miniconda/envs/r-reticulate",Sys.getenv()["PATH"],sep=";"))
-py_config()
+cat("✓ All libraries loaded\n")
 
-# WD
-setwd(r"(C:\Users\mqadir\Box\Lab 2301\1. R_Coding Scripts\Sex Biology Study\WD)")
-(WD <- getwd())
+# 03_verify_packages.R - Check installation status
 
-
-# Check package versions
-packageVersion("clusterProfiler")
-packageVersion("dittoSeq")
-packageVersion("escape")
-packageVersion("seurat")
-packageVersion("signac")
-packageVersion("EnrichmentBrowser")
-packageVersion("monocle3")
-packageVersion("cicero")
-packageVersion("scDblFinder")
-
-# 0) Make sure nothing is loaded
-# Restart R first, then run everything below:
-
-# # 1) Check if build tools are available (Rtools43 for R 4.3.x)
-# if (!requireNamespace("pkgbuild", quietly = TRUE)) install.packages("pkgbuild", repos="https://cran.rstudio.com")
-# if (!pkgbuild::has_build_tools(debug = TRUE)) {
-#   stop("Rtools is missing. Install Rtools43 from https://cran.r-project.org/bin/windows/Rtools/ , then restart R and rerun.")
-# }
-# 
-# # 2) Remove any installed ggplot2 and reinstall from SOURCE (will build 4.0.0)
-# if ("ggplot2" %in% rownames(installed.packages())) remove.packages("ggplot2")
-# install.packages("ggplot2", repos = "https://cran.rstudio.com", type = "source")
-# 
-# # 3) Verify version (must be >= 3.5.2; you'll likely get 4.0.0)
-# packageVersion("ggplot2")
-
-# 4) Load Seurat
-library(Seurat)
-
-# --- Packages ---
-suppressPackageStartupMessages({
-  library(readr)
-  library(dplyr)
-  library(ggplot2)
-  library(patchwork)   # for arranging plots in one row
-})
-
-# Look inside files
-list.files("C:/Users/QadirMirzaMuhammadFa/Box/Mouse Brain-Fahd/Bioinformatics Core/sample_979_984")
-list.files("C:/Users/QadirMirzaMuhammadFa/Box/Mouse Brain-Fahd/Bioinformatics Core/sample_992_986")
-list.files("C:/Users/QadirMirzaMuhammadFa/Box/Mouse Brain-Fahd/Bioinformatics Core/sample_993_987")
-list.files("C:/Users/QadirMirzaMuhammadFa/Box/Mouse Brain-Fahd/Bioinformatics Core/sample_TL_982")
-
-library(rhdf5)  # if needed: install.packages("BiocManager"); BiocManager::install("rhdf5")
-
-h5file <- "C:/Users/QadirMirzaMuhammadFa/Box/Mouse Brain-Fahd/Bioinformatics Core/sample_979_984/feature_slice.h5"
-
-lst <- rhdf5::h5ls(h5file, all = TRUE, recursive = TRUE)
-print(head(lst, 50))                              # first 50 rows
-print(tail(lst, 50))                              # last 50 rows
-
-# helpful condensed view
-as.data.frame(lst[, c("group","name","otype","dclass","dim")])
-
-
-# --- Libraries ---
-# (untar is base R, no extra library needed)
-
-# --- 1) Define base path ---
-base <- "C:/Users/QadirMirzaMuhammadFa/Box/Mouse Brain-Fahd/Bioinformatics Core"
-
-# --- 2) Find sample folders ---
-samples <- list.dirs(base, full.names = TRUE, recursive = FALSE)
-samples <- samples[grepl("^sample_", basename(samples))]
-
-# --- 3) Loop over samples and extract ---
-for (s in samples) {
-  tarfile <- file.path(s, "binned_outputs.tar.gz")
-  outdir  <- file.path(s, "binned_outputs_fahd_q")
-  
-  if (file.exists(tarfile)) {
-    if (!dir.exists(outdir)) {
-      message("Extracting: ", tarfile)
-      untar(tarfile, exdir = outdir)
-      message("  → Saved to: ", outdir)
-    } else {
-      message("Skipping ", basename(s), " (already extracted).")
-    }
-  } else {
-    warning("No binned_outputs.tar.gz in ", s)
-  }
-}
-
-# Example: look inside one sample
-list.files("C:/Users/QadirMirzaMuhammadFa/Box/Mouse Brain-Fahd/Bioinformatics Core/sample_993_987/binned_outputs_fahd_q")
-list.files("C:/Users/QadirMirzaMuhammadFa/Box/Mouse Brain-Fahd/Bioinformatics Core/sample_993_987/binned_outputs_fahd_q/square_008um")
-list.files("C:/Users/QadirMirzaMuhammadFa/Box/Mouse Brain-Fahd/Bioinformatics Core/sample_993_987/binned_outputs_fahd_q/square_008um/filtered_feature_bc_matrix")
-
-# Point to the folder you gave
-root_sp <- "C:/Users/QadirMirzaMuhammadFa/Box/Mouse Brain-Fahd/Bioinformatics Core/sample_979_984/binned_outputs_fahd_q/square_008um/spatial"
-
-# 1) See what's inside
-list.files(root_sp)
-
-# 2) Check the expected files
-file.exists(file.path(root_sp, "tissue_hires_image.png"))
-file.exists(file.path(root_sp, "tissue_lowres_image.png"))
-file.exists(file.path(root_sp, "scalefactors_json.json"))
-file.exists(file.path(root_sp, "tissue_positions.csv"))
-file.exists(file.path(root_sp, "tissue_positions.parquet"))
- 
-
-################################           
-#
-
-
-################################
-## Preflight: verify files exist for each sample
-################################
-
-suppressPackageStartupMessages({
-  library(arrow)
-})
-
-# --- User settings (reuse your BASE/RES_ORDER) ---
-BASE             <- "D:/Mouse Brain-Fahd/Bioinformatics Core"
-OUTDIR           <- file.path(BASE, "processed_seurat")
-RES_ORDER        <- c("square_008um", "square_016um", "square_002um")
-USE_FILTERED     <- TRUE         # filtered_feature_bc_matrix vs raw_feature_bc_matrix
-REQUIRE_IMAGES   <- FALSE        # set TRUE if scalefactors + images must exist
-STOP_ON_MISSING  <- TRUE         # stop() when any sample is missing required items
-MAX_TREE_LINES   <- 80           # limit mini tree listing per sample
-
-if (!dir.exists(OUTDIR)) dir.create(OUTDIR, recursive = TRUE)
-
-# Helpers ---------------------------------------------------------------
-
-pick_resolution_dir <- function(sample_dir, res_order = RES_ORDER) {
-  for (r in res_order) {
-    d <- file.path(sample_dir, "binned_outputs_fahd_q", r)
-    if (dir.exists(d)) return(d)
-  }
-  NA_character_
-}
-
-dir_tree <- function(path, max_lines = 80) {
-  if (!dir.exists(path)) return(paste0("[missing dir] ", path))
-  files <- list.files(path, recursive = TRUE, full.names = TRUE)
-  if (!length(files)) return(paste0("[empty dir] ", path))
-  rel <- substr(files, nchar(path) + 2, nchar(files))
-  rel <- head(rel, max_lines)
-  paste0(path, ":\n  - ", paste(rel, collapse = "\n  - "))
-}
-
-# Preflight check logic -------------------------------------------------
-
-check_sample <- function(sample_path, sample_name, use_filtered = TRUE, require_images = FALSE) {
-  res_dir <- pick_resolution_dir(sample_path)
-  if (is.na(res_dir)) {
-    return(list(
-      sample = sample_name,
-      res_dir = NA_character_,
-      exists = FALSE,
-      missing_items = "No binned_outputs_fahd_q/<square_*> folder found",
-      details = list()
-    ))
-  }
-  
-  sp_dir  <- file.path(res_dir, "spatial")
-  mat_dir <- file.path(res_dir, if (use_filtered) "filtered_feature_bc_matrix" else "raw_feature_bc_matrix")
-  
-  # Accept features.tsv(.gz/.bz2) OR legacy genes.tsv(.gz/.bz2)
-  feature_candidates <- file.path(mat_dir, c("features.tsv.gz","features.tsv","features.tsv.bz2",
-                                             "genes.tsv.gz","genes.tsv","genes.tsv.bz2"))
-  barcode_candidates <- file.path(mat_dir, c("barcodes.tsv.gz","barcodes.tsv","barcodes.tsv.bz2"))
-  mtx_candidates     <- file.path(mat_dir, c("matrix.mtx.gz","matrix.mtx"))
-  
-  # Positions may be CSV, list CSV, or parquet (we’ll convert later if needed)
-  positions_candidates <- file.path(sp_dir, c("tissue_positions.csv",
-                                              "tissue_positions_list.csv",
-                                              "tissue_positions.parquet"))
-  
-  # Optional image/scalefactor assets (only required if require_images=TRUE)
-  image_candidates <- file.path(sp_dir, c("scalefactors_json.json",
-                                          "tissue_hires_image.png",
-                                          "tissue_lowres_image.png"))
-  
-  exists_list <- list(
-    res_dir_exists   = dir.exists(res_dir),
-    matrix_dir       = dir.exists(mat_dir),
-    spatial_dir      = dir.exists(sp_dir),
-    features_any     = any(file.exists(feature_candidates)),
-    barcodes_any     = any(file.exists(barcode_candidates)),
-    matrix_any       = any(file.exists(mtx_candidates)),
-    positions_any    = any(file.exists(positions_candidates)),
-    scalefactors     = file.exists(file.path(sp_dir, "scalefactors_json.json")),
-    image_hires      = file.exists(file.path(sp_dir, "tissue_hires_image.png")),
-    image_lowres     = file.exists(file.path(sp_dir, "tissue_lowres_image.png"))
-  )
-  
-  # Determine missing critical files
-  missing <- character()
-  if (!exists_list$res_dir_exists) missing <- c(missing, "resolution_dir")
-  if (!exists_list$matrix_dir)     missing <- c(missing, "matrix_dir")
-  if (!exists_list$spatial_dir)    missing <- c(missing, "spatial_dir")
-  if (!exists_list$features_any)   missing <- c(missing, "features.tsv|genes.tsv")
-  if (!exists_list$barcodes_any)   missing <- c(missing, "barcodes.tsv")
-  if (!exists_list$matrix_any)     missing <- c(missing, "matrix.mtx(.gz)")
-  if (!exists_list$positions_any)  missing <- c(missing, "tissue_positions.(csv|list.csv|parquet)")
-  
-  # Optional images/scalefactors
-  if (require_images) {
-    if (!exists_list$scalefactors) missing <- c(missing, "scalefactors_json.json")
-    if (!exists_list$image_hires)  missing <- c(missing, "tissue_hires_image.png")
-    if (!exists_list$image_lowres) missing <- c(missing, "tissue_lowres_image.png")
-  }
-  
-  # Build a human-readable missing string
-  missing_str <- if (length(missing)) paste(missing, collapse = "; ") else ""
-  
-  # Mini tree (helpful when something’s missing)
-  tree <- dir_tree(res_dir, max_lines = MAX_TREE_LINES)
-  
-  list(
-    sample        = sample_name,
-    res_dir       = res_dir,
-    exists        = length(missing) == 0,
-    missing_items = missing_str,
-    details       = exists_list,
-    tree          = tree
-  )
-}
-
-# Discover samples ------------------------------------------------------
-
-samples <- list.dirs(BASE, full.names = TRUE, recursive = FALSE)
-samples <- samples[grepl("^sample_", basename(samples))]
-sample_names <- basename(samples)
-cat("Preflight scanning ", length(sample_names), " sample folders…\n", sep = "")
-
-# Run checks ------------------------------------------------------------
-
-results <- lapply(seq_along(samples), function(i) {
-  smp_path <- samples[i]
-  smp_name <- sample_names[i]
-  check_sample(smp_path, smp_name, use_filtered = USE_FILTERED, require_images = REQUIRE_IMAGES)
-})
-
-# Assemble a flat summary table
-preflight_df <- do.call(rbind, lapply(results, function(r) {
-  data.frame(
-    sample           = r$sample,
-    res_dir          = ifelse(is.na(r$res_dir), NA_character_, r$res_dir),
-    ok               = r$exists,
-    missing_items    = r$missing_items,
-    res_dir_exists   = r$details$res_dir_exists,
-    matrix_dir       = r$details$matrix_dir,
-    spatial_dir      = r$details$spatial_dir,
-    features_any     = r$details$features_any,
-    barcodes_any     = r$details$barcodes_any,
-    matrix_any       = r$details$matrix_any,
-    positions_any    = r$details$positions_any,
-    scalefactors     = r$details$scalefactors,
-    image_hires      = r$details$image_hires,
-    image_lowres     = r$details$image_lowres,
-    stringsAsFactors = FALSE
-  )
-}))
-
-# Print and save --------------------------------------------------------
-
-cat("\n=== Preflight summary (critical files) ===\n")
-print(preflight_df, row.names = FALSE)
-
-# Write CSV report
-preflight_csv <- file.path(OUTDIR, paste0("visium_preflight_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv"))
-utils::write.csv(preflight_df, preflight_csv, row.names = FALSE)
-cat("\n✔ Wrote preflight CSV:\n  ", preflight_csv, "\n", sep = "")
-
-# Also write per-sample mini trees for quick inspection
-trees_txt <- file.path(OUTDIR, paste0("visium_preflight_trees_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".txt"))
-cat(paste0(
-  paste0("## ", vapply(results, `[[`, "", "sample"), "\n",
-         vapply(results, `[[`, "", "tree"),
-         "\n\n"), collapse = ""),
-  file = trees_txt
+all_pkgs <- c(
+  "Seurat", "harmony", "Signac", "monocle3", "DoubletFinder", "Pando", "cicero",
+  "ggplot2", "ggrepel", "cowplot", "patchwork", "dplyr", "tidyverse", "Matrix",
+  "arrow", "qs", "hdf5r", "SoupX", "leiden", "reticulate", "ragg", "gprofiler2",
+  "scDblFinder", "clusterProfiler", "DESeq2", "ComplexHeatmap", "EnhancedVolcano",
+  "BSgenome.Hsapiens.UCSC.hg38", "JASPAR2020", "chromVAR", "escape"
 )
-cat("✔ Wrote directory trees:\n  ", trees_txt, "\n", sep = "")
 
-# Stop if anything missing (unless overridden) -------------------------
+cat("Package Status:\n\n")
 
-if (STOP_ON_MISSING && any(!preflight_df$ok)) {
-  cat("\n✖ Some samples are missing required files. Fix the items listed in 'missing_items' above.\n",
-      "  - If you only have 'tissue_positions.parquet', that’s OK — the loader will auto-convert to CSV.\n",
-      "  - If you don’t use images, set REQUIRE_IMAGES <- FALSE (default) so they’re not required.\n",
-      "  - Check 'visium_preflight_trees_*.txt' for exact filenames present.\n", sep = "")
-  stop("Preflight failed: missing critical files detected.")
-} else {
-  cat("\n✔ Preflight passed: all required files present (given REQUIRE_IMAGES = ", REQUIRE_IMAGES, ").\n", sep = "")
+missing <- character()
+for (pkg in all_pkgs) {
+  if (requireNamespace(pkg, quietly = TRUE)) {
+    v <- packageVersion(pkg)
+    cat(sprintf("✓ %-30s %s\n", pkg, v))
+  } else {
+    cat(sprintf("✗ %-30s MISSING\n", pkg))
+    missing <- c(missing, pkg)
+  }
 }
 
+if (length(missing) > 0) {
+  cat("\n⚠ Missing packages:", paste(missing, collapse = ", "), "\n")
+  cat("Rerun 01_install_packages.R to fix\n")
+} else {
+  cat("\n✓ All packages installed successfully\n")
+}
 
-#########
-#########
+# Spatial analysis
+#!/usr/bin/env Rscript
+# =============================================================================
+# STEP 1: Environment Setup & Validation (CORRECTED)
+# =============================================================================
+# Purpose: Load libraries, configure environment, validate input paths
+# Updated with ACTUAL discovered paths from your data
+# =============================================================================
 
+cat("\n")
+cat("╔════════════════════════════════════════════════════════════════════╗\n")
+cat("║           STEP 1: ENVIRONMENT SETUP & VALIDATION                   ║\n")
+cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
 
-################################
-## Robust Visium loader with fallback
-################################
+# =============================================================================
+# 1.1 LOAD LIBRARIES
+# =============================================================================
+
+cat("→ Loading required libraries...\n")
+
+required_packages <- c(
+  "Seurat",
+  "SeuratObject", 
+  "harmony",
+  "ggplot2",
+  "patchwork",
+  "dplyr",
+  "future"
+)
+
+# Check and load packages
+for (pkg in required_packages) {
+  if (!requireNamespace(pkg, quietly = TRUE)) {
+    stop(sprintf("Package '%s' is not installed. Install with: install.packages('%s')", pkg, pkg))
+  }
+  suppressPackageStartupMessages(library(pkg, character.only = TRUE))
+  cat(sprintf("  ✓ %s (%s)\n", pkg, packageVersion(pkg)))
+}
+
+cat("\n")
+
+# =============================================================================
+# 1.2 CONFIGURE ENVIRONMENT
+# =============================================================================
+
+cat("→ Configuring environment...\n")
+
+# Parallel processing setup
+n_cores <- 8  # Adjust based on your system
+plan("multicore", workers = n_cores)
+options(future.globals.maxSize = 16 * 1024^3)  # 16 GB
+cat(sprintf("  ✓ Parallel processing: %d cores\n", n_cores))
+
+# Reproducibility
+set.seed(42)
+cat("  ✓ Random seed: 42\n")
+
+# Plotting defaults
+theme_set(theme_minimal())
+cat("  ✓ ggplot2 theme set\n")
+
+cat("\n")
+
+# =============================================================================
+# 1.3 DEFINE PATHS (CORRECTED FOR YOUR DATA)
+# =============================================================================
+
+cat("→ Defining paths...\n")
+
+# Base directory
+base_dir <- "F:/Mouse Brain-Fahd/Bioinformatics Core"
+
+# CORRECTED: Using 8μm binned outputs with proper sample names
+sample_dirs <- c(
+  "sample_979_984" = file.path(base_dir, "sample_979_984/binned_outputs_fahd_q/square_008um"),
+  "sample_992_986" = file.path(base_dir, "sample_992_986/binned_outputs_fahd_q/square_008um"),
+  "sample_993_987" = file.path(base_dir, "sample_993_987/binned_outputs_fahd_q/square_008um"),
+  "sample_TL_982" = file.path(base_dir, "sample_TL_982/binned_outputs_fahd_q/square_008um")
+)
+
+# Output directory
+output_dir <- "visium_analysis_output"
+
+cat(sprintf("  Base directory: %s\n", base_dir))
+cat(sprintf("  Output directory: %s\n", output_dir))
+cat(sprintf("  Number of samples: %d\n", length(sample_dirs)))
+cat(sprintf("  Resolution: 8μm binned\n"))
+
+cat("\n")
+
+# =============================================================================
+# 1.4 VALIDATE PATHS
+# =============================================================================
+
+cat("→ Validating input paths...\n\n")
+
+all_valid <- TRUE
+
+# Check base directory
+if (!dir.exists(base_dir)) {
+  cat("  ✗ Base directory NOT FOUND:", base_dir, "\n")
+  all_valid <- FALSE
+} else {
+  cat("  ✓ Base directory exists\n")
+}
+
+# Check each sample directory
+for (smp_name in names(sample_dirs)) {
+  smp_path <- sample_dirs[[smp_name]]
+  
+  cat(sprintf("\n  Checking: %s\n", smp_name))
+  cat(sprintf("    Path: %s\n", smp_path))
+  
+  # Check directory exists
+  if (!dir.exists(smp_path)) {
+    cat("    ✗ Directory NOT FOUND\n")
+    all_valid <- FALSE
+    next
+  }
+  cat("    ✓ Directory exists\n")
+  
+  # Check required files (UPDATED for tissue_positions_list.csv)
+  required_files <- list(
+    "H5 matrix" = file.path(smp_path, "filtered_feature_bc_matrix.h5"),
+    "Spatial coords" = file.path(smp_path, "spatial", "tissue_positions_list.csv"),
+    "Scale factors" = file.path(smp_path, "spatial", "scalefactors_json.json"),
+    "Image" = file.path(smp_path, "spatial", "tissue_lowres_image.png")
+  )
+  
+  for (file_desc in names(required_files)) {
+    file_path <- required_files[[file_desc]]
+    if (file.exists(file_path)) {
+      file_size <- file.size(file_path)
+      cat(sprintf("    ✓ %s (%.2f MB)\n", file_desc, file_size / 1024^2))
+    } else {
+      cat(sprintf("    ✗ %s NOT FOUND\n", file_desc))
+      if (file_desc %in% c("H5 matrix", "Spatial coords")) {
+        all_valid <- FALSE  # Critical files
+      }
+    }
+  }
+}
+
+cat("\n")
+
+# =============================================================================
+# 1.5 CREATE OUTPUT DIRECTORIES
+# =============================================================================
+
+if (all_valid) {
+  cat("→ Creating output directories...\n")
+  
+  subdirs <- c(
+    "plots",
+    "objects", 
+    "tables",
+    "logs"
+  )
+  
+  dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
+  
+  for (subdir in subdirs) {
+    subdir_path <- file.path(output_dir, subdir)
+    dir.create(subdir_path, showWarnings = FALSE, recursive = TRUE)
+    cat(sprintf("  ✓ %s/\n", subdir))
+  }
+  
+  cat("\n")
+}
+
+# =============================================================================
+# 1.6 SUMMARY
+# =============================================================================
+
+cat("\n")
+cat("╔════════════════════════════════════════════════════════════════════╗\n")
+cat("║                        VALIDATION SUMMARY                          ║\n")
+cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+
+if (all_valid) {
+  cat("  ✓ All validations PASSED\n")
+  cat("  ✓ Ready to proceed to Step 2\n\n")
+  
+  cat("Sample information:\n")
+  cat(sprintf("  - %d samples detected\n", length(sample_dirs)))
+  cat(sprintf("  - Resolution: 8μm binned spatial data\n"))
+  cat(sprintf("  - Coordinate format: tissue_positions_list.csv\n\n"))
+  
+  cat("Next step:\n")
+  cat("  source('step2_inspect_data.R')\n\n")
+  
+  # Save environment for next steps
+  save(
+    base_dir,
+    sample_dirs,
+    output_dir,
+    n_cores,
+    file = file.path(output_dir, "logs", "step1_environment.RData")
+  )
+  cat("  ✓ Environment saved to: logs/step1_environment.RData\n\n")
+  
+} else {
+  cat("  ✗ VALIDATION FAILED\n\n")
+  cat("Issues found:\n")
+  cat("  - Check that base_dir path is correct\n")
+  cat("  - Ensure all sample directories exist\n")
+  cat("  - Verify SpaceRanger outputs are complete\n\n")
+  cat("Fix the issues above and re-run this script.\n\n")
+  stop("Validation failed - cannot proceed")
+}
+
+#!/usr/bin/env Rscript
+# =============================================================================
+# STEP 2: Inspect Data Structure (CORRECTED)
+# =============================================================================
+# Purpose: Examine coordinate files (tissue_positions_list.csv format)
+# This helps diagnose coordinate issues before loading
+# =============================================================================
+
+cat("\n")
+cat("╔════════════════════════════════════════════════════════════════════╗\n")
+cat("║              STEP 2: DATA STRUCTURE INSPECTION                     ║\n")
+cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+
+# Load environment from Step 1
+load("visium_analysis_output/logs/step1_environment.RData")
+cat("✓ Loaded environment from Step 1\n\n")
+
+# =============================================================================
+# 2.1 INSPECT COORDINATE FILES
+# =============================================================================
+
+inspect_coordinates <- function(data_dir, sample_name) {
+  cat("\n")
+  cat("═══════════════════════════════════════════════════════════════════\n")
+  cat(sprintf("  Sample: %s\n", sample_name))
+  cat("═══════════════════════════════════════════════════════════════════\n")
+  
+  # Check for both possible coordinate file formats
+  coords_csv <- file.path(data_dir, "spatial", "tissue_positions.csv")
+  coords_list <- file.path(data_dir, "spatial", "tissue_positions_list.csv")
+  
+  coords_file <- if (file.exists(coords_list)) {
+    cat("\n→ Format: tissue_positions_list.csv (binned/HD format)\n")
+    coords_list
+  } else if (file.exists(coords_csv)) {
+    cat("\n→ Format: tissue_positions.csv (standard Visium)\n")
+    coords_csv
+  } else {
+    cat("\n✗ No coordinate file found!\n")
+    return(list(sample = sample_name, status = "FAILED"))
+  }
+  
+  # Read first few lines raw
+  cat("\n→ Raw file preview (first 5 lines):\n")
+  raw_lines <- readLines(coords_file, n = 5)
+  for (i in seq_along(raw_lines)) {
+    cat(sprintf("  Line %d: %s\n", i, raw_lines[i]))
+  }
+  
+  # Determine if file has header
+  first_line <- raw_lines[1]
+  has_header <- grepl("barcode|in_tissue", first_line, ignore.case = TRUE)
+  
+  cat(sprintf("\n→ Header detected: %s\n", ifelse(has_header, "YES", "NO")))
+  
+  # Read coordinates
+  cat("\n→ Reading coordinates...\n")
+  
+  coords <- tryCatch({
+    if (has_header) {
+      read.csv(coords_file, header = TRUE, stringsAsFactors = FALSE)
+    } else {
+      # tissue_positions_list.csv format (no header, no row names)
+      read.csv(coords_file, header = FALSE, stringsAsFactors = FALSE,
+               col.names = c("barcode", "in_tissue", "array_row", "array_col", 
+                             "imagerow", "imagecol"))
+    }
+  }, error = function(e) {
+    cat("  ✗ Failed to read coordinates\n")
+    cat(sprintf("  Error: %s\n", e$message))
+    return(NULL)
+  })
+  
+  if (is.null(coords)) {
+    return(list(sample = sample_name, coords = NULL, status = "FAILED"))
+  }
+  
+  cat("  ✓ Successfully read coordinates\n")
+  cat(sprintf("  Rows: %d\n", nrow(coords)))
+  cat(sprintf("  Columns: %s\n", paste(colnames(coords), collapse = ", ")))
+  
+  # Analyze column types
+  cat("\n→ Column types:\n")
+  for (col in colnames(coords)) {
+    cat(sprintf("  %-15s: %s\n", col, class(coords[[col]])))
+  }
+  
+  # Show first few rows
+  cat("\n→ First 3 rows:\n")
+  print(head(coords, 3))
+  
+  # Check coordinate columns
+  cat("\n→ Coordinate column analysis:\n")
+  
+  coord_cols <- c("imagerow", "imagecol", "array_row", "array_col")
+  
+  for (col in coord_cols) {
+    if (col %in% colnames(coords)) {
+      is_numeric <- is.numeric(coords[[col]])
+      has_na <- any(is.na(coords[[col]]))
+      has_text <- any(grepl("[a-zA-Z]", as.character(coords[[col]]), perl = TRUE))
+      
+      cat(sprintf("  %s:\n", col))
+      cat(sprintf("    Is numeric: %s\n", ifelse(is_numeric, "YES ✓", "NO ✗")))
+      cat(sprintf("    Contains NA: %s\n", ifelse(has_na, "YES ⚠", "NO ✓")))
+      cat(sprintf("    Contains text: %s\n", ifelse(has_text, "YES ✗", "NO ✓")))
+      
+      if (is_numeric) {
+        cat(sprintf("    Range: [%.2f, %.2f]\n", 
+                    min(coords[[col]], na.rm = TRUE),
+                    max(coords[[col]], na.rm = TRUE)))
+      } else {
+        cat("    ⚠️ ISSUE: Column is not numeric!\n")
+        cat(sprintf("    Sample values: %s\n", 
+                    paste(head(coords[[col]], 5), collapse = ", ")))
+      }
+    }
+  }
+  
+  # Summary stats
+  cat("\n→ Dataset summary:\n")
+  cat(sprintf("  Total spots: %d\n", nrow(coords)))
+  
+  if ("in_tissue" %in% colnames(coords)) {
+    in_tissue <- as.numeric(coords$in_tissue)
+    in_tissue_count <- sum(in_tissue == 1, na.rm = TRUE)
+    cat(sprintf("  In-tissue spots: %d (%.1f%%)\n", 
+                in_tissue_count, 
+                100 * in_tissue_count / nrow(coords)))
+  }
+  
+  # Return diagnostics
+  return(list(
+    sample = sample_name,
+    coords = coords,
+    file_format = basename(coords_file),
+    has_header = has_header,
+    status = "OK"
+  ))
+}
+
+# =============================================================================
+# 2.2 RUN INSPECTION ON ALL SAMPLES
+# =============================================================================
+
+cat("\n")
+cat("═══════════════════════════════════════════════════════════════════\n")
+cat("  INSPECTING ALL SAMPLES\n")
+cat("═══════════════════════════════════════════════════════════════════\n")
+
+inspection_results <- list()
+
+for (smp_name in names(sample_dirs)) {
+  result <- inspect_coordinates(
+    data_dir = sample_dirs[[smp_name]],
+    sample_name = smp_name
+  )
+  inspection_results[[smp_name]] <- result
+}
+
+# =============================================================================
+# 2.3 SUMMARY & RECOMMENDATIONS
+# =============================================================================
+
+cat("\n\n")
+cat("╔════════════════════════════════════════════════════════════════════╗\n")
+cat("║                      INSPECTION SUMMARY                            ║\n")
+cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+
+all_ok <- all(sapply(inspection_results, function(x) x$status == "OK"))
+
+if (all_ok) {
+  cat("✓ All samples inspected successfully\n\n")
+  
+  # Check file format consistency
+  formats <- unique(sapply(inspection_results, function(x) x$file_format))
+  cat(sprintf("Coordinate file format(s): %s\n", paste(formats, collapse = ", ")))
+  
+  # Check for coordinate issues
+  issues_found <- FALSE
+  
+  for (smp_name in names(inspection_results)) {
+    result <- inspection_results[[smp_name]]
+    coords <- result$coords
+    
+    if (!is.null(coords)) {
+      non_numeric <- !is.numeric(coords$imagerow) || !is.numeric(coords$imagecol)
+      
+      if (non_numeric) {
+        cat(sprintf("\n⚠️  %s has NON-NUMERIC coordinates\n", smp_name))
+        cat("   → Will require forced numeric coercion in Step 3\n")
+        issues_found <- TRUE
+      }
+    }
+  }
+  
+  if (!issues_found) {
+    cat("\n✓ No coordinate issues detected\n")
+    cat("✓ All coordinates are properly formatted\n")
+  }
+  
+  # Sample statistics
+  cat("\n→ Sample statistics:\n")
+  for (smp_name in names(inspection_results)) {
+    result <- inspection_results[[smp_name]]
+    if (!is.null(result$coords)) {
+      n_spots <- nrow(result$coords)
+      n_in_tissue <- sum(as.numeric(result$coords$in_tissue) == 1, na.rm = TRUE)
+      cat(sprintf("  %s: %d spots (%d in-tissue)\n", 
+                  smp_name, n_spots, n_in_tissue))
+    }
+  }
+  
+  cat("\nNext step:\n")
+  cat("  source('step3_load_single_sample.R')\n\n")
+  
+  # Save inspection results
+  save(
+    inspection_results,
+    file = file.path(output_dir, "logs", "step2_inspection.RData")
+  )
+  cat("✓ Inspection results saved to: logs/step2_inspection.RData\n\n")
+  
+} else {
+  cat("✗ Issues detected during inspection\n\n")
+  
+  failed_samples <- names(inspection_results)[
+    sapply(inspection_results, function(x) x$status == "FAILED")
+  ]
+  
+  cat("Failed samples:\n")
+  for (smp in failed_samples) {
+    cat(sprintf("  - %s\n", smp))
+  }
+  
+  cat("\nRecommendations:\n")
+  cat("  1. Check that coordinate files exist in spatial/ subdirectory\n")
+  cat("  2. Verify SpaceRanger output completed successfully\n")
+  cat("  3. Check file permissions\n\n")
+}
+
+#!/usr/bin/env Rscript
+# =============================================================================
+# STEP 3: Load Single Sample (Test) - BINNED HD FORMAT
+# =============================================================================
+# Purpose: Test loading with ONE sample using correct column names
+# Handles tissue_positions_list.csv with pxl_row_in_fullres/pxl_col_in_fullres
+# =============================================================================
+
+cat("\n")
+cat("╔════════════════════════════════════════════════════════════════════╗\n")
+cat("║              STEP 3: LOAD SINGLE SAMPLE (TEST)                     ║\n")
+cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+
+# Load environment
+load("visium_analysis_output/logs/step1_environment.RData")
+load("visium_analysis_output/logs/step2_inspection.RData")
 
 suppressPackageStartupMessages({
   library(Seurat)
+  library(SeuratObject)
+  library(ggplot2)
   library(Matrix)
-  library(qs)
-  library(arrow)
-  library(utils)
+  library(hdf5r)
 })
 
-# --- assume these are already set (edit if needed) ---
-BASE          <- "D:/Mouse Brain-Fahd/Bioinformatics Core"
-OUTDIR        <- file.path(BASE, "processed_seurat")
-RES_ORDER     <- c("square_008um","square_016um","square_002um")
-USE_FILTERED   <- TRUE
-MERGE_OBJECTS  <- TRUE
-SKIP_IMAGES    <- TRUE  # keep TRUE to avoid image/scalefactor pitfalls
-if (!dir.exists(OUTDIR)) dir.create(OUTDIR, recursive = TRUE)
+cat("✓ Loaded environment and libraries\n\n")
 
-# ---------- helpers ----------
-pick_resolution_dir <- function(sample_dir, res_order = RES_ORDER) {
-  for (r in res_order) {
-    d <- file.path(sample_dir, "binned_outputs_fahd_q", r)
-    if (dir.exists(d)) return(d)
+# =============================================================================
+# 3.1 SAFE LOADER FOR BINNED HD FORMAT
+# =============================================================================
+
+load_binned_spatial <- function(data_dir, sample_name, verbose = TRUE) {
+  
+  if (verbose) {
+    cat("\n═══════════════════════════════════════════════════════════════════\n")
+    cat(sprintf("  Loading: %s\n", sample_name))
+    cat("═══════════════════════════════════════════════════════════════════\n\n")
   }
-  NA_character_
-}
-
-ensure_positions_csv <- function(sp_dir) {
-  pq  <- file.path(sp_dir, "tissue_positions.parquet")
-  csv <- file.path(sp_dir, "tissue_positions.csv")
-  if (file.exists(pq) && !file.exists(csv)) {
-    tp <- arrow::read_parquet(pq)
-    names(tp) <- tolower(names(tp))
-    if ("barcode_id" %in% names(tp)) names(tp)[names(tp)=="barcode_id"] <- "barcode"
-    if ("pxl_row_in_full_res" %in% names(tp)) names(tp)[names(tp)=="pxl_row_in_full_res"] <- "pxl_row_in_fullres"
-    if ("pxl_col_in_full_res" %in% names(tp)) names(tp)[names(tp)=="pxl_col_in_full_res"] <- "pxl_col_in_fullres"
-    write.csv(tp, csv, row.names = FALSE, quote = TRUE)
-    message("✔ Wrote CSV from parquet: ", csv)
+  
+  # Step 1: Load H5 matrix
+  if (verbose) cat("→ Step 1: Loading count matrix from H5...\n")
+  
+  h5_file <- file.path(data_dir, "filtered_feature_bc_matrix.h5")
+  h5 <- H5File$new(h5_file, mode = "r")
+  
+  # Read gene names and check for duplicates
+  gene_names <- h5[["matrix/features/name"]][]
+  barcodes <- h5[["matrix/barcodes"]][]
+  
+  counts <- sparseMatrix(
+    i = as.numeric(h5[["matrix/indices"]][]) + 1,
+    p = as.numeric(h5[["matrix/indptr"]][]),
+    x = as.numeric(h5[["matrix/data"]][]),
+    dims = as.numeric(h5[["matrix/shape"]][])
+  )
+  h5$close_all()
+  
+  # Handle duplicate gene names by making them unique
+  if (any(duplicated(gene_names))) {
+    n_dup <- sum(duplicated(gene_names))
+    if (verbose) cat(sprintf("  ⚠️ Found %d duplicate gene names, making unique...\n", n_dup))
+    gene_names <- make.unique(gene_names, sep = "_")
   }
-  invisible(NULL)
-}
-
-# pick an existing file from candidates
-pick_existing <- function(paths) {
-  hit <- paths[file.exists(paths)]
-  if (length(hit) < 1) return(NA_character_)
-  hit[[1]]
-}
-
-# Manual loader: read matrix + features/barcodes, read positions, build Seurat
-manual_load_visium <- function(res_dir, slice_name, use_filtered = TRUE) {
-  mat_dir <- file.path(res_dir, if (use_filtered) "filtered_feature_bc_matrix" else "raw_feature_bc_matrix")
-  sp_dir  <- file.path(res_dir, "spatial")
-  ensure_positions_csv(sp_dir)
   
-  mtx   <- pick_existing(file.path(mat_dir, c("matrix.mtx.gz","matrix.mtx")))
-  feats <- pick_existing(file.path(mat_dir, c("features.tsv.gz","features.tsv","features.tsv.bz2",
-                                              "genes.tsv.gz","genes.tsv","genes.tsv.bz2")))
-  bc    <- pick_existing(file.path(mat_dir, c("barcodes.tsv.gz","barcodes.tsv","barcodes.tsv.bz2")))
-  stopifnot(!is.na(mtx), !is.na(feats), !is.na(bc))
+  # Set dimnames
+  rownames(counts) <- gene_names
+  colnames(counts) <- barcodes
   
-  counts <- ReadMtx(mtx = mtx, features = feats, cells = bc, cell.column = 1, feature.column = 2)
-  # Seurat expects gene symbols in rownames; if features file has ENSG + name, feature.column=2 handles it.
+  if (verbose) {
+    cat(sprintf("  ✓ Loaded matrix: %d genes × %d barcodes\n", nrow(counts), ncol(counts)))
+  }
   
-  # positions: prefer tissue_positions.csv; otherwise list CSV
-  pos_csv  <- file.path(sp_dir, "tissue_positions.csv")
-  pos_list <- file.path(sp_dir, "tissue_positions_list.csv")
-  if (file.exists(pos_csv)) {
-    pos <- read.csv(pos_csv, header = TRUE, stringsAsFactors = FALSE)
-    # common headers: barcode, in_tissue, array_row, array_col, pxl_row_in_fullres, pxl_col_in_fullres
-    if (!"barcode" %in% names(pos)) {
-      # some pipelines write 'barcode_id'
-      if ("barcode_id" %in% names(pos)) names(pos)[names(pos)=="barcode_id"] <- "barcode"
+  # Step 2: Load coordinates (binned HD format)
+  if (verbose) cat("\n→ Step 2: Loading spatial coordinates...\n")
+  
+  coords_file <- file.path(data_dir, "spatial", "tissue_positions_list.csv")
+  
+  coords <- read.csv(coords_file, header = TRUE, stringsAsFactors = FALSE)
+  
+  if (verbose) {
+    cat(sprintf("  ✓ Read %d spots\n", nrow(coords)))
+    cat(sprintf("  Columns: %s\n", paste(colnames(coords), collapse = ", ")))
+  }
+  
+  # Step 3: Rename columns to Seurat standard format
+  if (verbose) cat("\n→ Step 3: Standardizing column names...\n")
+  
+  # Binned HD format uses: pxl_row_in_fullres, pxl_col_in_fullres
+  # Seurat expects: imagerow, imagecol (or pxl_row_in_fullres works too)
+  
+  if ("pxl_row_in_fullres" %in% colnames(coords)) {
+    coords$imagerow <- coords$pxl_row_in_fullres
+    coords$imagecol <- coords$pxl_col_in_fullres
+    if (verbose) cat("  ✓ Created imagerow/imagecol from pxl_*_in_fullres\n")
+  }
+  
+  # Ensure numeric types
+  numeric_cols <- c("in_tissue", "array_row", "array_col", "imagerow", "imagecol")
+  for (col in numeric_cols) {
+    if (col %in% colnames(coords)) {
+      coords[[col]] <- as.numeric(coords[[col]])
     }
-  } else if (file.exists(pos_list)) {
-    pos <- read.csv(pos_list, header = FALSE, stringsAsFactors = FALSE)
-    names(pos) <- c("barcode","in_tissue","array_row","array_col","pxl_row_in_fullres","pxl_col_in_fullres")
+  }
+  
+  if (verbose) cat("  ✓ All coordinates are numeric\n")
+  
+  # Step 4: Filter to in-tissue spots only
+  if (verbose) cat("\n→ Step 4: Filtering to in-tissue spots...\n")
+  
+  in_tissue_barcodes <- coords$barcode[coords$in_tissue == 1]
+  
+  # Match barcodes between matrix and coordinates
+  common_barcodes <- intersect(colnames(counts), in_tissue_barcodes)
+  
+  if (verbose) {
+    cat(sprintf("  Matrix barcodes: %d\n", ncol(counts)))
+    cat(sprintf("  In-tissue coords: %d\n", length(in_tissue_barcodes)))
+    cat(sprintf("  Common barcodes: %d\n", length(common_barcodes)))
+  }
+  
+  # Filter both
+  counts <- counts[, common_barcodes]
+  coords <- coords[match(common_barcodes, coords$barcode), ]
+  rownames(coords) <- coords$barcode
+  
+  if (verbose) {
+    cat(sprintf("  ✓ Filtered to %d in-tissue spots\n", ncol(counts)))
+  }
+  
+  # Step 5: Create Seurat object
+  if (verbose) cat("\n→ Step 5: Creating Seurat object...\n")
+  
+  obj <- CreateSeuratObject(
+    counts = counts,
+    assay = "Spatial",
+    project = sample_name,
+    min.cells = 0,
+    min.features = 0
+  )
+  
+  # Add spatial metadata
+  meta_cols <- c("in_tissue", "array_row", "array_col", "imagerow", "imagecol")
+  for (col in meta_cols) {
+    if (col %in% colnames(coords)) {
+      obj@meta.data[[col]] <- coords[colnames(obj), col]
+    }
+  }
+  
+  # Add sample metadata
+  obj$sample_id <- sample_name
+  obj$sample_folder <- basename(data_dir)
+  
+  if (verbose) {
+    cat(sprintf("  ✓ Created object: %d genes × %d spots\n", nrow(obj), ncol(obj)))
+  }
+  
+  # Step 6: Load images (optional, may fail for binned data)
+  if (verbose) cat("\n→ Step 6: Loading tissue image...\n")
+  
+  tryCatch({
+    img <- Read10X_Image(
+      image.dir = file.path(data_dir, "spatial"),
+      filter.matrix = TRUE
+    )
+    DefaultAssay(img) <- "Spatial"
+    obj@images[[sample_name]] <- img
+    
+    if (verbose) cat("  ✓ Image loaded successfully\n")
+  }, error = function(e) {
+    if (verbose) {
+      cat("  ⚠️ Could not load image (this is normal for binned data)\n")
+      cat(sprintf("     Error: %s\n", e$message))
+    }
+  })
+  
+  return(obj)
+}
+
+# =============================================================================
+# 3.2 TEST LOAD FIRST SAMPLE
+# =============================================================================
+
+cat("Testing loader with first sample...\n")
+
+# Get first sample
+test_sample_name <- names(sample_dirs)[1]
+test_sample_dir <- sample_dirs[[1]]
+
+cat(sprintf("\nTest sample: %s\n", test_sample_name))
+cat(sprintf("Path: %s\n", test_sample_dir))
+
+# Attempt load
+test_obj <- tryCatch({
+  load_binned_spatial(
+    data_dir = test_sample_dir,
+    sample_name = test_sample_name,
+    verbose = TRUE
+  )
+}, error = function(e) {
+  cat("\n✗ LOADING FAILED!\n")
+  cat(sprintf("Error: %s\n", e$message))
+  cat("\nFull error traceback:\n")
+  traceback()
+  return(NULL)
+})
+
+# =============================================================================
+# 3.3 VALIDATE LOADED OBJECT
+# =============================================================================
+
+if (!is.null(test_obj)) {
+  cat("\n\n")
+  cat("╔════════════════════════════════════════════════════════════════════╗\n")
+  cat("║                    LOAD VALIDATION                                 ║\n")
+  cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+  
+  cat("→ Object structure:\n")
+  cat(sprintf("  Class: %s\n", class(test_obj)[1]))
+  cat(sprintf("  Dimensions: %d genes × %d spots\n", nrow(test_obj), ncol(test_obj)))
+  cat(sprintf("  Assays: %s\n", paste(names(test_obj@assays), collapse = ", ")))
+  cat(sprintf("  Images: %s\n", 
+              ifelse(length(test_obj@images) > 0, 
+                     paste(names(test_obj@images), collapse = ", "), 
+                     "None")))
+  
+  cat("\n→ Metadata columns:\n")
+  meta_cols <- colnames(test_obj@meta.data)
+  for (col in meta_cols) {
+    cat(sprintf("  - %s (%s)\n", col, class(test_obj@meta.data[[col]])))
+  }
+  
+  cat("\n→ Coordinate validation:\n")
+  if ("imagerow" %in% colnames(test_obj@meta.data)) {
+    cat(sprintf("  imagerow class: %s ✓\n", class(test_obj@meta.data$imagerow)))
+    cat(sprintf("  imagecol class: %s ✓\n", class(test_obj@meta.data$imagecol)))
+    cat(sprintf("  imagerow range: [%.1f, %.1f]\n", 
+                min(test_obj@meta.data$imagerow, na.rm = TRUE),
+                max(test_obj@meta.data$imagerow, na.rm = TRUE)))
+    cat(sprintf("  imagecol range: [%.1f, %.1f]\n", 
+                min(test_obj@meta.data$imagecol, na.rm = TRUE),
+                max(test_obj@meta.data$imagecol, na.rm = TRUE)))
+    
+    if (is.numeric(test_obj@meta.data$imagerow)) {
+      cat("  ✓ Coordinates are NUMERIC - ready for analysis!\n")
+    } else {
+      cat("  ✗ Coordinates are NOT numeric!\n")
+    }
   } else {
-    stop("No tissue_positions.csv or tissue_positions_list.csv in: ", sp_dir)
+    cat("  ✗ imagerow/imagecol columns missing!\n")
   }
   
-  # Align barcodes
-  bc_in_counts <- colnames(counts)
-  pos <- pos[pos$barcode %in% bc_in_counts, , drop = FALSE]
-  # Ensure order of meta matches counts
-  pos <- pos[match(bc_in_counts, pos$barcode), , drop = FALSE]
+  # Calculate QC metrics
+  cat("\n→ Calculating QC metrics...\n")
   
-  # If any barcodes missing positions, mark and drop them from counts for safety
-  missing_pos <- is.na(pos$barcode)
-  if (any(missing_pos)) {
-    keep <- !missing_pos
-    counts <- counts[, keep, drop = FALSE]
-    pos <- pos[keep, , drop = FALSE]
+  test_obj[["percent.mt"]] <- PercentageFeatureSet(test_obj, pattern = "^MT-|^mt-|^Mt-")
+  test_obj[["percent.ribo"]] <- PercentageFeatureSet(test_obj, pattern = "^RP[SL]|^Rp[sl]")
+  
+  cat("  ✓ QC metrics calculated\n")
+  
+  # Generate QC plot
+  cat("\n→ Generating QC violin plot...\n")
+  
+  p <- VlnPlot(
+    test_obj,
+    features = c("nCount_Spatial", "nFeature_Spatial", "percent.mt"),
+    ncol = 3,
+    pt.size = 0
+  ) + plot_annotation(title = sprintf("QC Metrics: %s", test_sample_name))
+  
+  plot_file <- file.path(output_dir, "plots", "step3_test_qc.png")
+  ggsave(plot_file, plot = p, width = 12, height = 4, dpi = 150)
+  
+  cat(sprintf("  ✓ Saved to: %s\n", plot_file))
+  
+  # Try spatial plot with coordinates
+  if ("imagerow" %in% colnames(test_obj@meta.data)) {
+    cat("\n→ Generating spatial coordinate plot...\n")
+    
+    spatial_df <- data.frame(
+      imagerow = test_obj$imagerow,
+      imagecol = test_obj$imagecol,
+      nCount = test_obj$nCount_Spatial
+    )
+    
+    sp <- ggplot(spatial_df, aes(x = imagecol, y = imagerow, color = log10(nCount))) +
+      geom_point(size = 0.1, alpha = 0.5) +
+      scale_color_viridis_c() +
+      coord_fixed() +
+      theme_minimal() +
+      labs(
+        title = sprintf("Spatial Distribution: %s", test_sample_name),
+        subtitle = sprintf("%d spots", nrow(spatial_df)),
+        color = "log10(UMI)"
+      ) +
+      theme(
+        panel.grid = element_blank(),
+        axis.title = element_blank()
+      )
+    
+    spatial_file <- file.path(output_dir, "plots", "step3_test_spatial.png")
+    ggsave(spatial_file, plot = sp, width = 8, height = 8, dpi = 150)
+    
+    cat(sprintf("  ✓ Saved to: %s\n", spatial_file))
   }
   
-  obj <- CreateSeuratObject(counts = counts, assay = "Spatial", project = slice_name)
-  # add meta
-  md <- obj@meta.data
-  md$barcode <- rownames(md)
-  # merge position columns (safe join by barcode)
-  pos2 <- pos[, setdiff(colnames(pos), character(0)), drop = FALSE]
-  rownames(pos2) <- pos2$barcode
-  shared <- intersect(rownames(md), rownames(pos2))
-  md[shared, setdiff(colnames(pos2), "barcode")] <- pos2[shared, setdiff(colnames(pos2), "barcode")]
-  obj@meta.data <- md
+  # Summary statistics
+  cat("\n→ Summary statistics:\n")
+  cat(sprintf("  Median UMI/spot: %.0f\n", median(test_obj$nCount_Spatial)))
+  cat(sprintf("  Median genes/spot: %.0f\n", median(test_obj$nFeature_Spatial)))
+  cat(sprintf("  Median %%MT: %.1f%%\n", median(test_obj$percent.mt)))
   
-  # store coordinates in the expected meta names if present
-  coord_cols <- c("pxl_row_in_fullres","pxl_col_in_fullres")
-  if (all(coord_cols %in% colnames(obj@meta.data))) {
-    colnames(obj@meta.data)[match(coord_cols, colnames(obj@meta.data))] <- c("imagerow","imagecol")
+  # Save test object
+  cat("\n→ Saving test object...\n")
+  saveRDS(test_obj, file = file.path(output_dir, "objects", "step3_test_object.rds"))
+  cat(sprintf("  ✓ Saved to: objects/step3_test_object.rds\n"))
+  
+  cat("\n\n")
+  cat("╔════════════════════════════════════════════════════════════════════╗\n")
+  cat("║                      TEST SUCCESSFUL!                              ║\n")
+  cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+  
+  cat("✓ Single sample loaded successfully\n")
+  cat("✓ Coordinates are properly formatted\n")
+  cat("✓ QC plots generated\n\n")
+  
+  cat("Next steps:\n")
+  cat("  1. Review QC plots in: visium_analysis_output/plots/\n")
+  cat("  2. If everything looks good, proceed to Step 4\n")
+  cat("  3. source('step4_load_all_samples.R')\n\n")
+  
+} else {
+  cat("\n\n")
+  cat("╔════════════════════════════════════════════════════════════════════╗\n")
+  cat("║                      TEST FAILED                                   ║\n")
+  cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+  
+  cat("The test loading failed. Please review the error above.\n\n")
+}
+
+# Testing
+# ---- Load image via a temp spatial folder (no writes to source) ----
+suppressPackageStartupMessages({
+  library(Seurat)
+  library(jsonlite)
+})
+
+src_sp <- file.path(test_sample_dir, "spatial")
+tmp_sp <- file.path(output_dir, paste0("tmp_spatial_", test_sample_name))
+dir.create(tmp_sp, recursive = TRUE, showWarnings = FALSE)
+
+# 1) Copy the needed assets
+files_to_copy <- c("tissue_lowres_image.png", "scalefactors_json.json")
+for (f in files_to_copy) {
+  ok <- file.copy(file.path(src_sp, f), file.path(tmp_sp, f), overwrite = TRUE)
+  if (!ok) stop("Couldn't copy ", f, " from: ", src_sp)
+}
+
+# 2) Read positions robustly from source
+pos_path <- file.path(src_sp, "tissue_positions_list.csv")
+raw1 <- readLines(pos_path, n = 1L)
+sep  <- if (grepl("\t", raw1)) "\t" else ","
+pos  <- read.table(
+  pos_path, header = TRUE, sep = sep, quote = "\"",
+  comment.char = "", stringsAsFactors = FALSE, check.names = FALSE
+)
+
+# Coerce & filter
+need <- c("barcode","in_tissue","array_row","array_col","pxl_row_in_fullres","pxl_col_in_fullres")
+stopifnot(all(need %in% names(pos)))
+pos$barcode <- as.character(pos$barcode)
+pos$in_tissue <- as.integer(pos$in_tissue)
+pos$array_row <- as.integer(pos$array_row)
+pos$array_col <- as.integer(pos$array_col)
+pos$pxl_row_in_fullres <- as.numeric(pos$pxl_row_in_fullres)
+pos$pxl_col_in_fullres <- as.numeric(pos$pxl_col_in_fullres)
+pos <- pos[pos$in_tissue == 1L, , drop = FALSE]
+
+# Optional: shift negatives to start at (0,0) if present
+r_off <- if (any(pos$pxl_row_in_fullres < 0, na.rm = TRUE)) -min(pos$pxl_row_in_fullres, na.rm = TRUE) else 0
+c_off <- if (any(pos$pxl_col_in_fullres < 0, na.rm = TRUE)) -min(pos$pxl_col_in_fullres, na.rm = TRUE) else 0
+if (r_off > 0 || c_off > 0) {
+  pos$pxl_row_in_fullres <- pos$pxl_row_in_fullres + r_off
+  pos$pxl_col_in_fullres <- pos$pxl_col_in_fullres + c_off
+}
+
+# Keep only barcodes that exist in your Seurat object
+barcodes_keep <- intersect(colnames(test_obj), pos$barcode)
+stopifnot(length(barcodes_keep) > 0)
+pos <- pos[match(barcodes_keep, pos$barcode), need, drop = FALSE]
+
+# 3) Write a Seurat-friendly **headerless, comma-separated** positions file to TEMP
+tmp_pos <- file.path(tmp_sp, "tissue_positions_list.csv")
+write.table(pos, file = tmp_pos, sep = ",", row.names = FALSE, col.names = FALSE, quote = TRUE)
+
+# 4) Load the image from TEMP (do not require a matrix next to it)
+img <- Read10X_Image(
+  image.dir = tmp_sp,
+  image.name = "tissue_lowres_image.png",
+  filter.matrix = FALSE
+)
+DefaultAssay(img) <- "Spatial"
+
+# 5) Attach to your object
+test_obj@images[[test_sample_name]] <- img
+
+# 6) Quick proof: SpatialFeaturePlot
+p_sp <- SpatialFeaturePlot(test_obj, features = "nCount_Spatial", images = test_sample_name, pt.size.factor = 1.0)
+ggsave(file.path(output_dir, "plots", "step3_test_spatialfeature.png"), p_sp, width = 6, height = 6, dpi = 150)
+
+cat("✓ Image loaded and attached via temp folder\n")
+cat("  Saved plot: visium_analysis_output/plots/step3_test_spatialfeature.png\n")
+
+# 7) Clean up temp (uncomment to auto-delete)
+unlink(tmp_sp, recursive = TRUE, force = TRUE)
+
+#!/usr/bin/env Rscript
+# =============================================================================
+# STANDALONE STEP 4: Load ALL binned-HD samples into Seurat + attach images
+# =============================================================================
+# - Reads filtered_feature_bc_matrix.h5
+# - Reads tissue_positions_list.csv (with pxl_row_in_fullres/pxl_col_in_fullres)
+# - Attaches image via TEMP spatial dir (no writes to source)
+# - NO coordinate shifting (preserves original full-res pixels)
+# - Saves: per-sample RDS, spatial PNG, summary CSV, merged RDS
+# =============================================================================
+
+suppressPackageStartupMessages({
+  library(Seurat)
+  library(SeuratObject)
+  library(ggplot2)
+  library(Matrix)
+  library(hdf5r)
+  library(jsonlite)
+  library(qs)         # for optional qs save at the end
+})
+
+cat("\n")
+cat("╔════════════════════════════════════════════════════════════════════╗\n")
+cat("║        STANDALONE: LOAD ALL SAMPLES (BINNED HD + IMAGES)           ║\n")
+cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+
+# -----------------------------------------------------------------------------
+# 0) Configure your paths here (absolute, so working dir doesn't matter)
+# -----------------------------------------------------------------------------
+base_dir <- "F:/Mouse Brain-Fahd/Bioinformatics Core"
+
+sample_dirs <- c(
+  "sample_979_984" = file.path(base_dir, "sample_979_984/binned_outputs_fahd_q/square_008um"),
+  "sample_992_986" = file.path(base_dir, "sample_992_986/binned_outputs_fahd_q/square_008um"),
+  "sample_993_987" = file.path(base_dir, "sample_993_987/binned_outputs_fahd_q/square_008um"),
+  "sample_TL_982"  = file.path(base_dir, "sample_TL_982/binned_outputs_fahd_q/square_008um")
+)
+
+# Output root (absolute under base_dir)
+output_dir <- file.path(base_dir, "visium_analysis_output")
+for (sub in c("", "plots", "objects", "tables", "logs")) {
+  dir.create(file.path(output_dir, sub), recursive = TRUE, showWarnings = FALSE)
+}
+cat("✓ Output directory: ", output_dir, "\n\n", sep = "")
+
+# -----------------------------------------------------------------------------
+# 1) Loader for binned-HD Visium data (H5 + positions → Seurat object)
+# -----------------------------------------------------------------------------
+load_binned_spatial <- function(data_dir, sample_name, verbose = TRUE) {
+  if (verbose) {
+    cat("\n────────────────────────────────────────────────────────────────────\n")
+    cat(sprintf("  Loading counts for: %s\n", sample_name))
+    cat("────────────────────────────────────────────────────────────────────\n")
+  }
+  # -- H5 counts
+  h5_file <- file.path(data_dir, "filtered_feature_bc_matrix.h5")
+  if (!file.exists(h5_file)) stop("H5 not found: ", h5_file)
+  h5 <- H5File$new(h5_file, mode = "r")
+  
+  gene_names <- h5[["matrix/features/name"]][]
+  barcodes   <- h5[["matrix/barcodes"]][]
+  
+  counts <- sparseMatrix(
+    i    = as.numeric(h5[["matrix/indices"]][]) + 1,
+    p    = as.numeric(h5[["matrix/indptr"]][]),
+    x    = as.numeric(h5[["matrix/data"]][]),
+    dims = as.numeric(h5[["matrix/shape"]][]))
+  h5$close_all()
+  
+  # Make duplicate gene names unique (Seurat-friendly)
+  if (any(duplicated(gene_names))) {
+    n_dup <- sum(duplicated(gene_names))
+    if (verbose) cat(sprintf("  ⚠ Found %d duplicate gene names, making unique…\n", n_dup))
+    gene_names <- make.unique(gene_names, sep = "_")
+  }
+  rownames(counts) <- gene_names
+  colnames(counts) <- barcodes
+  if (verbose) cat(sprintf("  ✓ Matrix: %d genes × %d barcodes\n", nrow(counts), ncol(counts)))
+  
+  # -- Coordinates (binned-HD with full-res pixel columns)
+  coords_file <- file.path(data_dir, "spatial", "tissue_positions_list.csv")
+  if (!file.exists(coords_file)) stop("Positions not found: ", coords_file)
+  
+  # robust read (tab or comma)
+  raw1 <- readLines(coords_file, n = 1L)
+  sep  <- if (grepl("\t", raw1)) "\t" else ","
+  coords <- read.table(coords_file, header = TRUE, sep = sep, quote = "\"",
+                       comment.char = "", stringsAsFactors = FALSE, check.names = FALSE)
+  
+  need_cols <- c("barcode","in_tissue","array_row","array_col","pxl_row_in_fullres","pxl_col_in_fullres")
+  if (!all(need_cols %in% names(coords))) {
+    stop("Positions missing columns: ", paste(setdiff(need_cols, names(coords)), collapse = ", "))
+  }
+  
+  # Standardize types / create imagerow,imagecol for metadata convenience
+  coords$barcode   <- as.character(coords$barcode)
+  coords$in_tissue <- as.integer(coords$in_tissue)
+  coords$array_row <- as.numeric(coords$array_row)
+  coords$array_col <- as.numeric(coords$array_col)
+  coords$imagerow  <- as.numeric(coords$pxl_row_in_fullres)
+  coords$imagecol  <- as.numeric(coords$pxl_col_in_fullres)
+  
+  # Filter to in-tissue and intersect with barcodes present in counts
+  in_tissue_barcodes <- coords$barcode[coords$in_tissue == 1L]
+  keep <- intersect(colnames(counts), in_tissue_barcodes)
+  if (!length(keep)) stop("No overlapping in-tissue barcodes between counts and coordinates.")
+  
+  counts <- counts[, keep, drop = FALSE]
+  coords <- coords[match(keep, coords$barcode), , drop = FALSE]
+  rownames(coords) <- coords$barcode
+  if (verbose) cat(sprintf("  ✓ In-tissue spots: %d\n", ncol(counts)))
+  
+  # -- Build Seurat object
+  obj <- CreateSeuratObject(
+    counts = counts,
+    assay  = "Spatial",
+    project = sample_name,
+    min.cells = 0,
+    min.features = 0
+  )
+  for (col in c("in_tissue","array_row","array_col","imagerow","imagecol")) {
+    obj@meta.data[[col]] <- coords[colnames(obj), col]
+  }
+  obj$sample_id     <- sample_name
+  obj$sample_folder <- basename(data_dir)
+  if (verbose) cat(sprintf("  ✓ Seurat object: %d genes × %d spots\n", nrow(obj), ncol(obj)))
+  
+  obj
+}
+
+# -----------------------------------------------------------------------------
+# 2) Attach image via TEMP spatial folder (no writes, NO coordinate shifting)
+# -----------------------------------------------------------------------------
+attach_visium_image_temp <- function(obj, sample_dir, sample_name,
+                                     image_pref = c("lowres","hires"),
+                                     outdir = output_dir) {
+  image_pref <- match.arg(image_pref)
+  stopifnot(inherits(obj, "Seurat"))
+  
+  sp_src <- file.path(sample_dir, "spatial")
+  if (!dir.exists(sp_src)) stop("Spatial folder not found: ", sp_src)
+  
+  tmp_sp <- file.path(outdir, paste0("tmp_spatial_", sample_name))
+  dir.create(tmp_sp, recursive = TRUE, showWarnings = FALSE)
+  
+  png_name <- if (image_pref == "hires" && file.exists(file.path(sp_src, "tissue_hires_image.png"))) {
+    "tissue_hires_image.png"
+  } else { "tissue_lowres_image.png" }
+  
+  # Copy required assets
+  for (f in c(png_name, "scalefactors_json.json")) {
+    src <- file.path(sp_src, f); dst <- file.path(tmp_sp, f)
+    if (!file.exists(src)) stop("Missing spatial file: ", src)
+    if (!file.copy(src, dst, overwrite = TRUE)) stop("Copy failed: ", src)
+  }
+  
+  # Read positions EXACTLY as provided (keep original full-res pixels)
+  pos_path <- file.path(sp_src, "tissue_positions_list.csv")
+  raw1 <- readLines(pos_path, n = 1L)
+  sep  <- if (grepl("\t", raw1)) "\t" else ","
+  pos  <- read.table(pos_path, header = TRUE, sep = sep, quote = "\"",
+                     comment.char = "", stringsAsFactors = FALSE, check.names = FALSE)
+  
+  need <- c("barcode","in_tissue","array_row","array_col","pxl_row_in_fullres","pxl_col_in_fullres")
+  if (!all(need %in% names(pos))) stop("Positions missing columns: ", paste(setdiff(need, names(pos)), collapse = ", "))
+  
+  pos$barcode   <- as.character(pos$barcode)
+  pos$in_tissue <- as.integer(pos$in_tissue)
+  pos <- pos[pos$in_tissue == 1L, need, drop = FALSE]
+  
+  keep <- intersect(colnames(obj), pos$barcode)
+  if (!length(keep)) stop("No overlapping barcodes between object and positions for ", sample_name)
+  pos  <- pos[match(keep, pos$barcode), need, drop = FALSE]
+  
+  # Write headerless CSV that Read10X_Image expects (no shifting)
+  tmp_pos <- file.path(tmp_sp, "tissue_positions_list.csv")
+  write.table(pos, file = tmp_pos, sep = ",", row.names = FALSE, col.names = FALSE, quote = TRUE)
+  
+  # Load image from TEMP and attach
+  img <- Read10X_Image(image.dir = tmp_sp, image.name = png_name, filter.matrix = FALSE)
+  DefaultAssay(img) <- "Spatial"
+  obj@images[[sample_name]] <- img
+  
+  # Clean up temp
+  unlink(tmp_sp, recursive = TRUE, force = TRUE)
+  obj
+}
+
+# (Optional) tiny alignment sanity checker (prints coord ranges vs image size)
+check_alignment <- function(sample_dir, which = c("lowres","hires")) {
+  which <- match.arg(which)
+  sp <- file.path(sample_dir, "spatial")
+  scal <- jsonlite::fromJSON(file.path(sp, "scalefactors_json.json"))
+  imgfile <- if (which == "hires" && file.exists(file.path(sp,"tissue_hires_image.png"))) {
+    file.path(sp, "tissue_hires_image.png")
+  } else {
+    file.path(sp, "tissue_lowres_image.png")
+  }
+  img <- png::readPNG(imgfile)
+  imh <- dim(img)[1]; imw <- dim(img)[2]
+  pos_path <- file.path(sp, "tissue_positions_list.csv")
+  sep  <- if (grepl("\t", readLines(pos_path, 1L))) "\t" else ","
+  pos  <- read.table(pos_path, header = TRUE, sep = sep, quote = "\"",
+                     comment.char = "", stringsAsFactors = FALSE, check.names = FALSE)
+  sf <- if (which == "hires") scal$tissue_hires_scalef else scal$tissue_lowres_scalef
+  r <- range(pos$pxl_row_in_fullres * sf, na.rm = TRUE)
+  c <- range(pos$pxl_col_in_fullres * sf, na.rm = TRUE)
+  cat(sprintf("[%s] rows: [%.1f, %.1f] (image height %d)\n", which, r[1], r[2], imh))
+  cat(sprintf("[%s] cols: [%.1f, %.1f] (image width  %d)\n", which, c[1], c[2], imw))
+}
+
+# -----------------------------------------------------------------------------
+# 3) Validate inputs once (so failure is clear)
+# -----------------------------------------------------------------------------
+cat("→ Validating sample folders & required files…\n")
+all_ok <- TRUE
+for (smp in names(sample_dirs)) {
+  sd <- sample_dirs[[smp]]
+  reqs <- c(
+    file.path(sd, "filtered_feature_bc_matrix.h5"),
+    file.path(sd, "spatial", "tissue_positions_list.csv"),
+    file.path(sd, "spatial", "scalefactors_json.json"),
+    file.path(sd, "spatial", "tissue_lowres_image.png")
+  )
+  missing <- reqs[!file.exists(reqs)]
+  if (length(missing)) {
+    all_ok <- FALSE
+    cat("  ✗ Missing for", smp, ":\n    - ", paste(missing, collapse = "\n    - "), "\n", sep = "")
+  } else {
+    cat("  ✓", smp, "OK\n")
+  }
+}
+if (!all_ok) stop("Fix missing files above and rerun.\n")
+
+# -----------------------------------------------------------------------------
+# 4) Load all → attach images → save
+# -----------------------------------------------------------------------------
+all_objs <- list()
+failed   <- list()
+
+for (smp in names(sample_dirs)) {
+  cat("\n────────────────────────────────────────────────────────────────────\n")
+  cat(sprintf("Loading sample: %s\n", smp))
+  cat("────────────────────────────────────────────────────────────────────\n")
+  
+  smp_dir <- sample_dirs[[smp]]
+  
+  obj <- tryCatch({
+    load_binned_spatial(smp_dir, smp, verbose = TRUE)
+  }, error = function(e) {
+    cat("  ✗ Loader failed for", smp, "\n   Error:", e$message, "\n")
+    NULL
+  })
+  if (is.null(obj)) { failed[[smp]] <- "Load failed"; next }
+  
+  obj <- tryCatch({
+    attach_visium_image_temp(obj, smp_dir, smp, image_pref = "lowres", outdir = output_dir)
+  }, error = function(e) {
+    cat("  ⚠ Image attach failed for", smp, "\n   Error:", e$message, "\n")
+    obj
+  })
+  
+  out_rds <- file.path(output_dir, "objects", paste0(smp, "_seurat.rds"))
+  saveRDS(obj, out_rds)
+  cat("  ✓ Saved object:", out_rds, "\n")
+  
+  if (smp %in% names(obj@images)) {
+    p <- SpatialFeaturePlot(obj, features = "nCount_Spatial", images = smp, pt.size.factor = 1.0)
+    out_png <- file.path(output_dir, "plots", paste0("spatial_", smp, "_nCount.png"))
+    ggsave(out_png, p, width = 6, height = 6, dpi = 150)
+    cat("  ✓ Saved spatial plot:", out_png, "\n")
+  } else {
+    cat("  (No image attached for", smp, "— spatial plot skipped)\n")
+  }
+  
+  all_objs[[smp]] <- obj
+}
+
+# -----------------------------------------------------------------------------
+# 5) Summary CSV
+# -----------------------------------------------------------------------------
+cat("\n\n")
+cat("╔════════════════════════════════════════════════════════════════════╗\n")
+cat("║                             SUMMARY                                ║\n")
+cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+
+summary_df <- do.call(rbind, lapply(names(all_objs), function(smp) {
+  obj <- all_objs[[smp]]
+  data.frame(
+    sample         = smp,
+    genes          = nrow(obj),
+    spots          = ncol(obj),
+    image_attached = smp %in% names(obj@images),
+    stringsAsFactors = FALSE
+  )
+}))
+print(summary_df)
+write.csv(summary_df, file.path(output_dir, "tables", "step4_load_summary.csv"), row.names = FALSE)
+cat("✓ Wrote summary: ", file.path(output_dir, "tables", "step4_load_summary.csv"), "\n", sep = "")
+
+if (length(failed)) {
+  cat("\nFailed samples:\n")
+  for (nm in names(failed)) cat(" -", nm, ":", failed[[nm]], "\n")
+} else {
+  cat("\n✓ All samples loaded (see summary above)\n")
+}
+
+# -----------------------------------------------------------------------------
+# 6) Optional merged object + sanitize image keys (alnum + underscore)
+# -----------------------------------------------------------------------------
+sanitize_image_keys <- function(obj) {
+  for (nm in Images(obj)) {
+    # keys must be [A-Za-z0-9]+_ ; remove anything not alnum from name
+    Key(obj@images[[nm]]) <- paste0(gsub("[^A-Za-z0-9]", "", nm), "_")
   }
   obj
 }
 
-# Primary loader: try Seurat's Load10X_Spatial, else fallback to manual
-load_visium_with_fallback <- function(res_dir, slice_name, use_filtered = TRUE, skip_images = TRUE) {
-  # Try Seurat path first
-  seurat_try <- try({
-    sp_dir <- file.path(res_dir, "spatial")
-    ensure_positions_csv(sp_dir)
-    filename <- if (file.exists(file.path(sp_dir, "tissue_positions.csv"))) {
-      "tissue_positions.csv"
-    } else if (file.exists(file.path(sp_dir, "tissue_positions_list.csv"))) {
-      "tissue_positions_list.csv"
-    } else {
-      "tissue_positions.csv"
-    }
-    # image = FALSE avoids requiring PNG/JSON
-    Load10X_Spatial(
-      data.dir      = res_dir,
-      filename      = filename,
-      assay         = "Spatial",
-      slice         = slice_name,
-      filter.matrix = use_filtered,
-      image         = !skip_images
-    )
-  }, silent = TRUE)
+if (length(all_objs) >= 2) {
+  cat("\n→ Building merged object across samples…\n")
+  merged <- Reduce(function(x, y) merge(x, y, add.cell.ids = c(x@project.name, y@project.name)), all_objs)
+  merged <- sanitize_image_keys(merged)
+  #saveRDS(merged, file.path(output_dir, "objects", "step4_merged_object.rds"))
+  qsave(merged, file.path(output_dir, "objects", "step4_merged_object.qs"))
+  cat("  ✓ Saved merged object (.rds & .qs)\n")
   
-  if (!inherits(seurat_try, "try-error")) return(seurat_try)
+  # quick sanity plots for all images
+  for (nm in Images(merged)) {
+    p <- SpatialFeaturePlot(merged, features = "nCount_Spatial", images = nm, pt.size.factor = 1.0)
+    ggsave(file.path(output_dir, "plots", paste0("spatial_merged_", nm, "_nCount.png")), p, width = 6, height = 6, dpi = 150)
+  }
   
-  message("⚠ Load10X_Spatial failed for ", slice_name, " — falling back to manual loader.\n  Reason: ",
-          as.character(seurat_try))
-  
-  # Fallback path
-  manual_load_visium(res_dir, slice_name, use_filtered = use_filtered)
+  # quick peek
+  print(Images(merged))
+  print(sapply(Images(merged), function(nm) Key(merged@images[[nm]])))
 }
 
-# ---------- main ----------
-samples <- list.dirs(BASE, full.names = TRUE, recursive = FALSE)
-samples <- samples[grepl("^sample_", basename(samples))]
-sample_names <- basename(samples)
-cat("Found ", length(sample_names), " sample folders.\n", sep = "")
+cat("\n✓ Done.\n")
 
-status <- data.frame(
-  sample      = character(),
-  res_dir     = character(),
-  used_matrix = character(),
-  n_features  = integer(),
-  n_spots     = integer(),
-  saved       = character(),
-  loader      = character(),
-  error       = character(),
-  stringsAsFactors = FALSE
-)
 
-objs <- list()
-pb <- utils::txtProgressBar(min = 0, max = length(sample_names), style = 3)
-
-for (i in seq_along(sample_names)) {
-  smp     <- sample_names[i]
-  smp_dir <- file.path(BASE, smp)
-  res_dir <- pick_resolution_dir(smp_dir)
-  
-  if (is.na(res_dir)) {
-    status <- rbind(status, data.frame(
-      sample=smp, res_dir=NA, used_matrix=NA,
-      n_features=NA, n_spots=NA, saved=NA,
-      loader=NA, error="No binned_outputs_fahd_q/<square_*> found",
-      stringsAsFactors = FALSE
-    ))
-    utils::setTxtProgressBar(pb, i); next
-  }
-  
-  # Try robust loader
-  obj <- NULL; used_loader <- NA; err_txt <- NA
-  obj <- try({
-    message("→ Loading ", smp, " from: ", res_dir, " [", if (USE_FILTERED) "filtered" else "raw", "]")
-    load_visium_with_fallback(res_dir, slice_name = smp, use_filtered = USE_FILTERED, skip_images = SKIP_IMAGES)
-  }, silent = TRUE)
-  
-  if (inherits(obj, "try-error")) {
-    err_txt <- substr(as.character(obj), 1, 2000)
-  }
-  
-  if (inherits(obj, "Seurat")) {
-    used_loader <- if (grepl("falling back", paste0(capture.output(obj), collapse=" "))) "fallback" else "auto"
-  } else if (!inherits(obj, "try-error")) {
-    # If obj constructed by fallback, it’s also class Seurat
-    used_loader <- "fallback"
-  }
-  
-  if (!inherits(obj, "Seurat")) {
-    status <- rbind(status, data.frame(
-      sample=smp, res_dir=res_dir, used_matrix=if (USE_FILTERED) "filtered" else "raw",
-      n_features=NA, n_spots=NA, saved=NA,
-      loader=used_loader, error=err_txt,
-      stringsAsFactors = FALSE
-    ))
-    utils::setTxtProgressBar(pb, i); next
-  }
-  
-  # annotate minimal useful meta
-  obj$sample_folder <- smp
-  obj$platform      <- "10x Visium-FFPE"
-  obj$data_dir      <- res_dir
-  
-  out_qs <- file.path(
-    OUTDIR,
-    paste0(smp, "_", basename(res_dir),
-           if (USE_FILTERED) "_filtered" else "_raw", ".qs")
-  )
-  qsave(obj, out_qs)
-  
-  status <- rbind(status, data.frame(
-    sample=smp, res_dir=res_dir, used_matrix=if (USE_FILTERED) "filtered" else "raw",
-    n_features=nrow(obj), n_spots=ncol(obj), saved=out_qs,
-    loader=ifelse(is.na(used_loader), "auto", used_loader), error=NA,
-    stringsAsFactors = FALSE
-  ))
-  
-  objs[[smp]] <- obj
-  utils::setTxtProgressBar(pb, i)
-}
-close(pb)
-
-cat("\n\n=== Load summary ===\n")
-print(status, row.names = FALSE)
-
-log_csv <- file.path(OUTDIR, paste0("visium_load_log_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv"))
-write.csv(status, log_csv, row.names = FALSE)
-message("✔ Wrote load log: ", log_csv)
-
-# Merge if 2+ succeeded
-ok_idx <- which(!is.na(status$saved) & is.na(status$error))
-if (MERGE_OBJECTS && length(ok_idx) >= 2) {
-  cat("\nMerging ", length(ok_idx), " objects…\n", sep = "")
-  visium_combined <- Reduce(function(a, b) merge(a, b), objs[ok_idx])
-  out_combined <- file.path(
-    OUTDIR, paste0("visium_combined_", if (USE_FILTERED) "filtered" else "raw", ".qs")
-  )
-  qsave(visium_combined, out_combined)
-  cat("✔ Saved combined object:\n  ", out_combined, "\n", sep = "")
-} else if (MERGE_OBJECTS && length(ok_idx) == 1) {
-  cat("\nOnly one object loaded successfully; skipping merge.\n")
-} else if (!MERGE_OBJECTS) {
-  cat("\nMerging disabled by MERGE_OBJECTS=FALSE.\n")
-}
-
-# Lets go
-visium_combined
-DefaultAssay(visium_combined) <- "Spatial"
-dim(visium_combined)                    # features × spots
-table(visium_combined$sample_folder)    # per-sample spot counts
-head(Layers(visium_combined), 10)       # see count layers present
-
-##############################################
-## Attach Visium images to `visium_combined`
-## - One image per sample (key: "img_<sample>_")
-## - Uses current cell names + imagerow/imagecol
-##############################################
-visium_combined <- qread(r"(D:\Mouse Brain-Fahd\Bioinformatics Core\processed_seurat\visium_combined_filtered.qs)")
-
-##############################################
-## Attach Visium images to a merged Seurat object
-## - Seurat 5.2.x compatible
-## - One image per sample (names like "imgsample993987")
-## - Uses CURRENT meta (imagerow/imagecol) from `visium_combined`
-## - Strict by default; optional coords-only fallback
-##############################################
-
-suppressPackageStartupMessages({
-  library(Seurat)     # 5.2.1
-  library(jsonlite)   # read scalefactors JSON
-  library(png)        # read tissue PNG
-})
-
-# ─────────────────────────────────────────────
-# SETTINGS — edit BASE / RES_ORDER if needed
-# ─────────────────────────────────────────────
-BASE      <- if (exists("BASE")) BASE else "D:/Mouse Brain-Fahd/Bioinformatics Core"
-RES_ORDER <- if (exists("RES_ORDER")) RES_ORDER else c("square_008um","square_016um","square_002um")
-
-# Behavior toggles
-REQUIRE_REAL_IMAGES <- TRUE   # TRUE: stop if PNG/scalefactors missing
-ALLOW_PNG_FREE_FOV  <- FALSE  # TRUE: if assets missing, attach coords-only (no background)
-
-# ─────────────────────────────────────────────
-# Small utilities
-# ─────────────────────────────────────────────
-
-# Seurat keys must be [A-Za-z0-9]+_
-sanitize_key  <- function(x) paste0(gsub("[^A-Za-z0-9]", "", x), "_")
-# Image list names (no trailing underscore), alphanumeric only
-sanitize_name <- function(x) gsub("[^A-Za-z0-9]", "", x)
-
-# Some Seurat builds want CreateFOV(coords=...), some coordinates=...
-.has_formal <- function(fn, nm) nm %in% names(formals(fn))
-.fov_arg_name <- local({
-  nm <- "coords"
-  if (!.has_formal(CreateFOV, "coords") && .has_formal(CreateFOV, "coordinates")) nm <- "coordinates"
-  nm
-})
-
-# Which adder exists?
-.HAS_ADD_IMAGES <- "AddImages" %in% getNamespaceExports("Seurat")
-.HAS_ADD_IMAGE  <- "AddImage"  %in% getNamespaceExports("Seurat")
-
-# ─────────────────────────────────────────────
-# Path helpers
-# ─────────────────────────────────────────────
-
-# Pick the first available resolution dir for a sample (RES_ORDER priority)
-pick_resolution_dir <- function(sample_dir, res_order = RES_ORDER) {
-  for (r in res_order) {
-    d <- file.path(sample_dir, "binned_outputs_fahd_q", r)
-    if (dir.exists(d)) return(d)
-  }
-  NA_character_
-}
-
-# Read 10x scalefactors → list expected by Seurat FOVs
-read_scalefactors <- function(sp_dir) {
-  sf_path <- file.path(sp_dir, "scalefactors_json.json")
-  if (!file.exists(sf_path)) return(NULL)
-  sf <- jsonlite::fromJSON(sf_path)
-  list(
-    hires    = sf$tissue_hires_scalef,
-    lowres   = sf$tissue_lowres_scalef,
-    spot     = sf$spot_diameter_fullres,  # used as centroid radius
-    fiducial = NA
-  )
-}
-
-# ─────────────────────────────────────────────
-# Build one sample’s FOV (centroids; optional PNG background)
-# ─────────────────────────────────────────────
-.build_centroid_fov <- function(seu, sample_name, sp_dir, use_png = TRUE) {
-  # 1) ensure sample rows exist in the merged object
-  if (is.null(seu$sample_folder)) stop("`sample_folder` missing in meta.data.")
-  idx <- which(seu$sample_folder == sample_name)
-  if (!length(idx)) stop("No cells found in visium_combined for sample: ", sample_name)
-  
-  md <- seu@meta.data[idx, , drop = FALSE]
-  if (!all(c("imagerow","imagecol") %in% colnames(md))) {
-    stop("Missing imagerow/imagecol in meta for sample: ", sample_name)
-  }
-  
-  # 2) CURRENT numeric coordinates (required column names)
-  coords_df <- data.frame(
-    imagerow = as.numeric(md$imagerow),
-    imagecol = as.numeric(md$imagecol),
-    row.names = rownames(md),
-    check.names = FALSE
-  )
-  if (any(!is.finite(coords_df$imagerow)) || any(!is.finite(coords_df$imagecol))) {
-    stop("Non-finite coordinates detected for sample: ", sample_name)
-  }
-  
-  # 3) scalefactors (spot diameter = centroid radius)
-  scalers <- read_scalefactors(sp_dir)
-  if (is.null(scalers)) stop("Missing scalefactors_json.json in: ", sp_dir)
-  
-  # 4) optional PNG background (hi-res)
-  raster_bg <- NULL
-  if (use_png) {
-    hires_png <- file.path(sp_dir, "tissue_hires_image.png")
-    if (!file.exists(hires_png)) stop("Missing tissue_hires_image.png in: ", sp_dir)
-    raster_bg <- as.raster(png::readPNG(hires_png))
-  }
-  
-  # 5) CreateFOV with the correct argument name (coords vs coordinates)
-  key_raw <- paste0("img_", sample_name, "_")
-  key_ok  <- sanitize_key(key_raw)
-  
-  arglist <- list(
-    type          = "centroids",
-    radius        = scalers$spot,
-    assay         = "Spatial",
-    key           = key_ok,
-    image         = raster_bg,
-    scale.factors = scalers
-  )
-  arglist[[.fov_arg_name]] <- coords_df  # either coords= or coordinates=
-  do.call(CreateFOV, arglist)
-}
-
-# Coords-only fallback (no PNG), still spatially correct
-.build_png_free_fov <- function(seu, sample_name, sp_dir) {
-  .build_centroid_fov(seu, sample_name, sp_dir, use_png = FALSE)
-}
-
-# ─────────────────────────────────────────────
-# Attach an image/FOV to the Seurat object
-# ─────────────────────────────────────────────
-.attach_image_obj <- function(seu, fov, name = NULL) {
-  if (is.null(name)) {
-    # derive a clean image name from the key (drop trailing underscore)
-    name <- sanitize_name(sub("_$", "", Key(fov)))
-  } else {
-    # ensure key and name are valid and consistent
-    Key(fov) <- sanitize_key(name)
-    name     <- sanitize_name(name)
-  }
-  
-  if (.HAS_ADD_IMAGES) {
-    seu <- AddImages(seu, images = setNames(list(fov), name))
-  } else if (.HAS_ADD_IMAGE) {
-    seu <- AddImage(seu, image = fov, name = name)
-  } else {
-    # S4 fallback
-    seu@images[[name]] <- fov
-  }
-  seu
-}
-
-# ─────────────────────────────────────────────
-# MAIN: attach images for all samples in `visium_combined`
-# ─────────────────────────────────────────────
-attach_images_to_combined <- function(seu,
-                                      base_dir     = BASE,
-                                      res_order    = RES_ORDER,
-                                      require_real = REQUIRE_REAL_IMAGES,
-                                      allow_fov    = ALLOW_PNG_FREE_FOV) {
-  stopifnot(inherits(seu, "Seurat"))
-  if (is.null(seu$sample_folder)) stop("`sample_folder` not found in meta.data.")
-  samples <- unique(seu$sample_folder)
-  
-  for (smp in samples) {
-    message("\nAttaching image for sample: ", smp)
-    
-    # locate this sample’s spatial folder
-    sample_dir <- file.path(base_dir, smp)
-    res_dir <- pick_resolution_dir(sample_dir, res_order = res_order)
-    if (is.na(res_dir)) stop("No resolution dir for sample: ", smp)
-    sp_dir <- file.path(res_dir, "spatial")
-    if (!dir.exists(sp_dir)) stop("Missing spatial/ dir for sample: ", smp, " at ", sp_dir)
-    
-    # build an FOV (strict or fallback)
-    fov <- NULL
-    if (require_real) {
-      fov <- .build_centroid_fov(seu, smp, sp_dir, use_png = TRUE)
-    } else {
-      fov <- try(.build_centroid_fov(seu, smp, sp_dir, use_png = TRUE), silent = TRUE)
-      if (inherits(fov, "try-error")) {
-        if (allow_fov) {
-          message("  ℹ Real PNG/scalefactors missing — attaching coords-only FOV for ", smp)
-          fov <- .build_png_free_fov(seu, smp, sp_dir)
-        } else {
-          stop("Real images missing and ALLOW_PNG_FREE_FOV=FALSE. Error: ", as.character(fov))
-        }
-      }
-    }
-    
-    # add to the Seurat object (keeps multiple images, one per sample)
-    img_name <- paste0("img_", smp)
-    seu <- .attach_image_obj(seu, fov, name = img_name)
-    message("  ✔ Attached image as name: ", sanitize_name(img_name),
-            " (key: ", Key(fov), ")")
-  }
-  
-  # NOTE: some Seurat builds don’t export DefaultImage<-
-  # Just pass `images="..."` when plotting (see examples below).
-  seu
-}
-
-# ─────────────────────────────────────────────
-# RUN on your object
-# ─────────────────────────────────────────────
-stopifnot(exists("visium_combined"), inherits(visium_combined, "Seurat"))
-
-visium_combined <- attach_images_to_combined(
-  visium_combined,
-  base_dir     = BASE,
-  res_order    = RES_ORDER,
-  require_real = REQUIRE_REAL_IMAGES,
-  allow_fov    = ALLOW_PNG_FREE_FOV
-)
-
-# ─────────────────────────────────────────────
-# Sanity + example plotting
-# ─────────────────────────────────────────────
-Images(visium_combined)          # list image names (e.g., "imgsample993987")
-# Pick one explicitly when plotting:
-# SpatialDimPlot(visium_combined, images = "imgsample993987", pt.size.factor = 1.2)
-# SpatialFeaturePlot(visium_combined, features = rownames(visium_combined)[1],
-#                    images = "imgsample993987", pt.size.factor = 1.0)
-
-qs::qsave(
-  visium_combined,
-  file = file.path(BASE, "processed_seurat", "visium_combined_filtered_with_images.qs")
-)
+#!/usr/bin/env Rscript
+# =============================================================================
+# STEP 5: Comprehensive QC Analysis (CORRECTED GENE PATTERNS)
+# =============================================================================
+# Purpose: QC all samples + merged object before integration
+# Corrected for mouse gene nomenclature based on actual data
+# =============================================================================
 
 suppressPackageStartupMessages({
   library(Seurat)
-  library(Matrix)
+  library(SeuratObject)
+  library(ggplot2)
+  library(patchwork)
+  library(dplyr)
   library(qs)
-  library(harmony)
 })
 
-# ── settings ───────────────────────────────────────────────────────────────────
-ASSAY      <- "Spatial"
-BATCH_VAR  <- "sample_folder"
-MODE       <- "FAST"   # "FAST" (LogNormalize) or "SCT"
-N_HVGS     <- 3000
-NPCA       <- 50
-HARMONY_DIMS <- 1:50
-UMAP_DIMS    <- 1:50
-RESOLUTION   <- 0.5
+cat("\n")
+cat("╔════════════════════════════════════════════════════════════════════╗\n")
+cat("║                  STEP 5: QC ANALYSIS                               ║\n")
+cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
 
-# FFPE-friendly, simple thresholds (per-sample)
-FLOOR_MIN_FEATURES <- 100   # absolute floor for nFeature
-FLOOR_MIN_COUNTS   <- 200   # absolute floor for nCount
-LOWER_Q            <- 0.02  # 2nd percentile per-sample
+# =============================================================================
+# 5.1 SETUP
+# =============================================================================
 
-BASE <- if (exists("BASE")) BASE else "D:/Mouse Brain-Fahd/Bioinformatics Core"
-OUT  <- file.path(BASE, "processed_seurat", "visium_combined_qc_harmony.qs")
+base_dir <- "F:/Mouse Brain-Fahd/Bioinformatics Core"
+output_dir <- file.path(base_dir, "visium_analysis_output")
 
-# ── prechecks ──────────────────────────────────────────────────────────────────
-stopifnot(exists("visium_combined"), inherits(visium_combined, "Seurat"))
-if (!(ASSAY %in% Assays(visium_combined))) stop("Assay '", ASSAY, "' not in object.")
-DefaultAssay(visium_combined) <- ASSAY
-if (is.null(visium_combined[[BATCH_VAR]])) stop("Batch variable '", BATCH_VAR, "' missing in meta.data.")
+# Load merged object
+cat("→ Loading merged object...\n")
+merged <- qread(file.path(output_dir, "objects", "step4_merged_object.qs"))
+cat(sprintf("  ✓ Loaded: %d genes × %d spots across %d samples\n", 
+            nrow(merged), ncol(merged), length(unique(merged$sample_id))))
 
-# ── ensure numeric meta (prevents your comparison error) ───────────────────────
-to_num <- function(x) suppressWarnings(as.numeric(as.character(x)))
-for (nm in c("nFeature_Spatial","nCount_Spatial","percent.mt","percent.ribo","in_tissue")) {
-  if (nm %in% colnames(visium_combined@meta.data)) {
-    visium_combined[[nm]] <- to_num(visium_combined[[nm]])
-  }
-}
+# =============================================================================
+# 5.2 CALCULATE QC METRICS (CORRECTED PATTERNS)
+# =============================================================================
 
-# If percent.mt/percent.ribo missing, that’s fine — we won’t filter on them for FFPE.
+cat("\n→ Calculating QC metrics with correct gene patterns...\n")
 
-# ── simple, robust FFPE QC ─────────────────────────────────────────────────────
-# Per-sample: keep spots above max(floor, 2nd percentile) for nCount & nFeature.
-samples <- unique(visium_combined[[BATCH_VAR]])
-qc_flag <- rep(TRUE, ncol(visium_combined)); names(qc_flag) <- colnames(visium_combined)
+# Mitochondrial genes: ^mt- (13 genes found)
+merged[["percent.mt"]] <- PercentageFeatureSet(merged, pattern = "^mt-")
 
-for (smp in samples) {
-  idx  <- which(visium_combined[[BATCH_VAR]] == smp)
-  mdat <- visium_combined@meta.data[idx, , drop = FALSE]
-  
-  # guard: if meta columns missing, stop with clear msg
-  if (!all(c("nFeature_Spatial","nCount_Spatial") %in% colnames(mdat))) {
-    stop("Missing nFeature_Spatial/nCount_Spatial in metadata.")
-  }
-  
-  nfeat <- mdat$nFeature_Spatial
-  ncnt  <- mdat$nCount_Spatial
-  
-  # numeric safety
-  nfeat[!is.finite(nfeat)] <- NA
-  ncnt[ !is.finite(ncnt) ] <- NA
-  
-  # per-sample 2nd percentile with absolute floors
-  min_feat <- max(FLOOR_MIN_FEATURES, as.numeric(quantile(nfeat, probs = LOWER_Q, na.rm = TRUE)))
-  min_cnt  <- max(FLOOR_MIN_COUNTS,   as.numeric(quantile(ncnt,  probs = LOWER_Q, na.rm = TRUE)))
-  
-  keep <- (nfeat >= min_feat) & (ncnt >= min_cnt)
-  
-  # respect in_tissue if present (0/1 in many FFPE pipelines)
-  if ("in_tissue" %in% colnames(mdat)) {
-    keep <- keep & (mdat$in_tissue > 0 | is.na(mdat$in_tissue))  # NA treated as keep to be lenient
-  }
-  
-  qc_flag[idx] <- keep
-  message(sprintf("[QC] %s: keep %s / %s (min nFeature=%d, min nCount=%d)",
-                  smp, sum(keep, na.rm=TRUE), length(idx), as.integer(min_feat), as.integer(min_cnt)))
-}
+# Ribosomal genes: ^Rp[ls] - matches Rpl* and Rps* (40 genes found)
+merged[["percent.ribo"]] <- PercentageFeatureSet(merged, pattern = "^Rp[ls]")
 
-visium_combined$QC_pass <- qc_flag
-message(sprintf("[QC] Overall kept %s / %s spots (%.1f%%).",
-                sum(qc_flag, na.rm=TRUE), length(qc_flag),
-                100 * mean(qc_flag, na.rm=TRUE)))
+# Hemoglobin genes: ^Hb[ab] - only Hba and Hbb variants (excludes Hbs1l)
+merged[["percent.hb"]] <- PercentageFeatureSet(merged, pattern = "^Hb[ab]")
 
-# subset to passing spots
-visium_combined <- subset(visium_combined, subset = QC_pass)
+cat("  ✓ Mitochondrial: ^mt- pattern\n")
+cat("  ✓ Ribosomal: ^Rp[ls] pattern\n")
+cat("  ✓ Hemoglobin: ^Hb[ab] pattern\n")
 
-# ── normalization + HVGs ───────────────────────────────────────────────────────
-if (MODE == "SCT") {
-  message("[NORM] SCTransform(v2)...")
-  visium_combined <- SCTransform(
-    visium_combined,
-    assay = ASSAY,
-    new.assay.name = "SCT",
-    variable.features.n = N_HVGS,
-    verbose = TRUE
-    # method = "glmGamPoi"  # optional if installed for speed
+# =============================================================================
+# 5.3 QC STATISTICS PER SAMPLE
+# =============================================================================
+
+cat("\n→ Computing QC statistics per sample...\n\n")
+
+qc_stats <- merged@meta.data %>%
+  group_by(sample_id) %>%
+  summarise(
+    n_spots = n(),
+    median_UMI = median(nCount_Spatial),
+    mean_UMI = mean(nCount_Spatial),
+    median_genes = median(nFeature_Spatial),
+    mean_genes = mean(nFeature_Spatial),
+    median_pct_mt = median(percent.mt, na.rm = TRUE),
+    mean_pct_mt = mean(percent.mt, na.rm = TRUE),
+    median_pct_ribo = median(percent.ribo, na.rm = TRUE),
+    mean_pct_ribo = mean(percent.ribo, na.rm = TRUE),
+    median_pct_hb = median(percent.hb, na.rm = TRUE),
+    .groups = "drop"
   )
-  DefaultAssay(visium_combined) <- "SCT"
-} else {
-  message("[NORM] FAST: LogNormalize + HVGs + ScaleData on HVGs...")
-  visium_combined <- NormalizeData(visium_combined, normalization.method = "LogNormalize", scale.factor = 1e4, verbose = TRUE)
-  visium_combined <- FindVariableFeatures(visium_combined, selection.method = "vst", nfeatures = N_HVGS, verbose = TRUE)
-  visium_combined <- ScaleData(visium_combined, features = VariableFeatures(visium_combined), verbose = TRUE, block.size = 3000)
+
+print(qc_stats, width = Inf)
+
+write.csv(qc_stats, 
+          file = file.path(output_dir, "tables", "qc_statistics_per_sample_corrected.csv"),
+          row.names = FALSE)
+
+# =============================================================================
+# 5.4 VIOLIN PLOTS - QC METRICS BY SAMPLE
+# =============================================================================
+
+cat("\n→ Generating QC violin plots...\n")
+
+# Set reasonable y-axis limits for better visualization
+p1 <- VlnPlot(merged, features = "nCount_Spatial", group.by = "sample_id", 
+              pt.size = 0, log = FALSE) +
+  ggtitle("UMI Counts per Spot") +
+  theme(legend.position = "none") +
+  coord_cartesian(ylim = c(0, quantile(merged$nCount_Spatial, 0.99)))
+
+p2 <- VlnPlot(merged, features = "nFeature_Spatial", group.by = "sample_id",
+              pt.size = 0) +
+  ggtitle("Genes per Spot") +
+  theme(legend.position = "none") +
+  coord_cartesian(ylim = c(0, quantile(merged$nFeature_Spatial, 0.99)))
+
+p3 <- VlnPlot(merged, features = "percent.mt", group.by = "sample_id",
+              pt.size = 0) +
+  ggtitle("% Mitochondrial") +
+  theme(legend.position = "none") +
+  coord_cartesian(ylim = c(0, min(50, quantile(merged$percent.mt, 0.99, na.rm = TRUE))))
+
+p4 <- VlnPlot(merged, features = "percent.ribo", group.by = "sample_id",
+              pt.size = 0) +
+  ggtitle("% Ribosomal") +
+  theme(legend.position = "none")
+
+p5 <- VlnPlot(merged, features = "percent.hb", group.by = "sample_id",
+              pt.size = 0) +
+  ggtitle("% Hemoglobin") +
+  theme(legend.position = "none")
+
+# 2x2 grid: (p1 p2) / (p3 spacer)
+combined_vln <- (p1 | p2 | p3)
+combined_vln
+
+ggsave(
+  filename = file.path(output_dir, "plots", "qc_violins_by_sample_corrected.png"),
+  plot = combined_vln,
+  width = 16,
+  height = 10,
+  dpi = 300
+)
+
+cat("  ✓ Saved: qc_violins_by_sample_corrected.png\n")
+
+# =============================================================================
+# 5.5 SCATTER PLOTS - CORRELATIONS
+# =============================================================================
+
+cat("\n→ Generating QC scatter plots...\n")
+
+# UMI vs Genes
+p_scatter1 <- ggplot(merged@meta.data, 
+                     aes(x = log10(nCount_Spatial), 
+                         y = log10(nFeature_Spatial),
+                         color = sample_id)) +
+  geom_point(size = 0.1, alpha = 0.3) +
+  geom_smooth(method = "lm", se = FALSE, linewidth = 0.5) +
+  theme_minimal() +
+  labs(title = "UMI vs Genes per Spot",
+       x = "log10(UMI Counts)",
+       y = "log10(Gene Counts)",
+       color = "Sample") +
+  theme(legend.position = "bottom")
+
+# Genes vs %MT
+p_scatter2 <- ggplot(merged@meta.data,
+                     aes(x = log10(nFeature_Spatial),
+                         y = percent.mt,
+                         color = sample_id)) +
+  geom_point(size = 0.1, alpha = 0.3) +
+  geom_smooth(method = "loess", se = FALSE, linewidth = 0.5) +
+  theme_minimal() +
+  labs(title = "Genes vs % Mitochondrial",
+       x = "log10(Gene Counts)",
+       y = "% Mitochondrial",
+       color = "Sample") +
+  theme(legend.position = "bottom")
+
+combined_scatter <- (p_scatter1 | p_scatter2)
+#combined_scatter
+
+ggsave(
+  filename = file.path(output_dir, "plots", "qc_scatter_plots_corrected.png"),
+  plot = combined_scatter,
+  width = 14,
+  height = 12,
+  dpi = 300
+)
+
+cat("  ✓ Saved: qc_scatter_plots_corrected.png\n")
+
+# =============================================================================
+# 5.6 SPATIAL PLOTS - QC METRICS OVERLAID
+# =============================================================================
+
+cat("\n→ Generating spatial QC plots...\n")
+
+for (img_name in Images(merged)) {
+  cat(sprintf("  Processing image: %s\n", img_name))
+  
+  # Get cells for this image
+  cells_in_image <- Cells(merged)[merged$sample_id == img_name]
+  
+  if (length(cells_in_image) == 0) next
+  
+  # UMI counts
+  p1 <- SpatialFeaturePlot(merged, 
+                           features = "nCount_Spatial",
+                           images = img_name,
+                           pt.size.factor = 1.2,
+                           alpha = c(0.1, 1)) +
+    scale_fill_viridis_c(option = "plasma") +
+    ggtitle(paste(img_name, "- UMI Counts"))
+  
+  # Gene counts
+  p2 <- SpatialFeaturePlot(merged,
+                           features = "nFeature_Spatial", 
+                           images = img_name,
+                           pt.size.factor = 1.2,
+                           alpha = c(0.1, 1)) +
+    scale_fill_viridis_c(option = "viridis") +
+    ggtitle(paste(img_name, "- Gene Counts"))
+  
+  # %MT
+  p3 <- SpatialFeaturePlot(merged,
+                           features = "percent.mt",
+                           images = img_name,
+                           pt.size.factor = 1.2,
+                           alpha = c(0.1, 1)) +
+    scale_fill_gradient2(low = "blue", mid = "white", high = "red", midpoint = 10) +
+    ggtitle(paste(img_name, "- % Mitochondrial"))
+  
+ 
+  combined_spatial <- (p1 / p2 / p3)
+  
+  ggsave(
+    filename = file.path(output_dir, "plots", sprintf("qc_spatial_%s_corrected.png", img_name)),
+    plot = combined_spatial,
+    width = 8,
+    height = 24,
+    dpi = 200
+  )
 }
 
-# ── PCA ────────────────────────────────────────────────────────────────────────
-visium_combined <- RunPCA(
-  visium_combined,
-  features = VariableFeatures(visium_combined),
-  npcs = NPCA,
+cat("  ✓ Saved spatial QC plots for all samples\n")
+
+# =============================================================================
+# 5.7 IDENTIFY OUTLIERS
+# =============================================================================
+
+cat("\n→ Identifying potential outlier spots...\n")
+
+# Define QC thresholds based on MAD (median absolute deviation)
+calculate_outliers <- function(x, n_mad = 3) {
+  med <- median(x, na.rm = TRUE)
+  mad_val <- mad(x, na.rm = TRUE)
+  lower <- med - n_mad * mad_val
+  upper <- med + n_mad * mad_val
+  x < lower | x > upper
+}
+
+merged$outlier_UMI <- calculate_outliers(merged$nCount_Spatial)
+merged$outlier_genes <- calculate_outliers(merged$nFeature_Spatial)
+merged$outlier_mt <- merged$percent.mt > 20  # Fixed threshold for MT
+
+merged$any_outlier <- merged$outlier_UMI | merged$outlier_genes | merged$outlier_mt
+
+outlier_summary <- merged@meta.data %>%
+  group_by(sample_id) %>%
+  summarise(
+    total_spots = n(),
+    outlier_UMI = sum(outlier_UMI),
+    outlier_genes = sum(outlier_genes),
+    outlier_mt = sum(outlier_mt, na.rm = TRUE),
+    any_outlier = sum(any_outlier),
+    pct_outliers = 100 * sum(any_outlier) / n(),
+    .groups = "drop"
+  )
+
+cat("\nOutlier Summary:\n")
+print(outlier_summary, width = Inf)
+
+write.csv(outlier_summary,
+          file = file.path(output_dir, "tables", "outlier_summary_corrected.csv"),
+          row.names = FALSE)
+
+# =============================================================================
+# 5.8 RECOMMENDED QC FILTERS
+# =============================================================================
+
+cat("\n")
+cat("╔════════════════════════════════════════════════════════════════════╗\n")
+cat("║                  RECOMMENDED QC THRESHOLDS                         ║\n")
+cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+
+# Calculate reasonable thresholds
+overall_stats <- data.frame(
+  metric = c("nCount_Spatial", "nFeature_Spatial", "percent.mt", "percent.ribo"),
+  min_threshold = c(
+    quantile(merged$nCount_Spatial, 0.01),
+    quantile(merged$nFeature_Spatial, 0.01),
+    0,
+    NA
+  ),
+  max_threshold = c(
+    quantile(merged$nCount_Spatial, 0.99),
+    quantile(merged$nFeature_Spatial, 0.99),
+    20,
+    NA
+  ),
+  median = c(
+    median(merged$nCount_Spatial),
+    median(merged$nFeature_Spatial),
+    median(merged$percent.mt, na.rm = TRUE),
+    median(merged$percent.ribo, na.rm = TRUE)
+  )
+)
+
+cat("Suggested filtering criteria:\n\n")
+print(overall_stats, row.names = FALSE)
+
+cat("\n")
+cat("Recommended filter code:\n")
+cat("```r\n")
+cat(sprintf("merged_filtered <- subset(\n"))
+cat(sprintf("  merged,\n"))
+cat(sprintf("  subset = nCount_Spatial >= %.0f &\n", overall_stats$min_threshold[1]))
+cat(sprintf("           nCount_Spatial <= %.0f &\n", overall_stats$max_threshold[1]))
+cat(sprintf("           nFeature_Spatial >= %.0f &\n", overall_stats$min_threshold[2]))
+cat(sprintf("           nFeature_Spatial <= %.0f &\n", overall_stats$max_threshold[2]))
+cat(sprintf("           percent.mt <= %.1f\n", overall_stats$max_threshold[3]))
+cat(sprintf(")\n"))
+cat("```\n\n")
+
+write.csv(overall_stats,
+          file = file.path(output_dir, "tables", "recommended_qc_thresholds_corrected.csv"),
+          row.names = FALSE)
+
+# =============================================================================
+# 5.9 SAVE QC-ANNOTATED OBJECT
+# =============================================================================
+
+cat("→ Saving QC-annotated merged object...\n")
+
+qsave(merged, file.path(output_dir, "objects", "merged_with_qc_corrected.qs"))
+
+cat("  ✓ Saved: merged_with_qc_corrected.qs\n")
+
+# =============================================================================
+# 5.10 SUMMARY
+# =============================================================================
+
+cat("\n\n")
+cat("╔════════════════════════════════════════════════════════════════════╗\n")
+cat("║                         QC COMPLETE                                ║\n")
+cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+
+cat("Generated files:\n")
+cat("  Tables:\n")
+cat("    - qc_statistics_per_sample_corrected.csv\n")
+cat("    - outlier_summary_corrected.csv\n")
+cat("    - recommended_qc_thresholds_corrected.csv\n\n")
+cat("  Plots:\n")
+cat("    - qc_violins_by_sample_corrected.png\n")
+cat("    - qc_scatter_plots_corrected.png\n")
+cat("    - qc_spatial_[sample]_corrected.png (per sample)\n\n")
+cat("  Objects:\n")
+cat("    - merged_with_qc_corrected.qs\n\n")
+
+cat("Next steps:\n")
+cat("  1. Review QC plots in: ", file.path(output_dir, "plots"), "\n", sep = "")
+cat("  2. Check recommended thresholds in tables/\n")
+cat("  3. If QC looks good, proceed to filtering & integration\n")
+cat("  4. source('step6_filter_and_integrate.R')\n\n")
+
+
+
+#!/usr/bin/env Rscript
+# =============================================================================
+# STEP 6: Fast Integration, UMAP & Clustering
+# =============================================================================
+# Optimized for large datasets (~1.3M spots)
+# Uses downsampling tricks and efficient algorithms
+# =============================================================================
+
+suppressPackageStartupMessages({
+  library(Seurat)
+  library(harmony)
+  library(ggplot2)
+  library(patchwork)
+  library(dplyr)
+  library(qs)
+  library(future)
+})
+
+cat("\n")
+cat("╔════════════════════════════════════════════════════════════════════╗\n")
+cat("║          STEP 6: FAST INTEGRATION & CLUSTERING                     ║\n")
+cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+
+# =============================================================================
+# 6.1 SETUP & OPTIMIZATION
+# =============================================================================
+
+base_dir <- "F:/Mouse Brain-Fahd/Bioinformatics Core"
+output_dir <- file.path(base_dir, "visium_analysis_output")
+
+# Parallel processing - maximize cores
+plan("multicore", workers = 8)
+options(future.globals.maxSize = 20 * 1024^3)  # 20GB
+
+cat("→ Loading QC-filtered object...\n")
+merged <- qread(file.path(output_dir, "objects", "merged_with_qc_corrected.qs"))
+cat(sprintf("  Starting with: %d genes × %d spots\n", nrow(merged), ncol(merged)))
+
+# =============================================================================
+# 6.2 QC FILTERING (QUICK)
+# =============================================================================
+merged_filt <- qread(r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\objects\backup_merged_filt.qs)")
+
+# Allocating metadata
+library(Seurat)
+library(ggplot2)
+
+# Function to manually select regions
+assign_regions_interactive <- function(seurat_obj, sample_name) {
+  
+  # Get cells for this sample
+  cells <- colnames(seurat_obj)[seurat_obj$sample_id == sample_name]
+  coords <- seurat_obj@meta.data[cells, c("imagecol", "imagerow", "nCount_Spatial")]
+  
+  # Plot the tissue
+  p <- ggplot(coords, aes(x = imagecol, y = imagerow, color = log10(nCount_Spatial))) +
+    geom_point(size = 0.5, alpha = 0.8) +
+    scale_color_viridis_c() +
+    ggtitle(paste("Select regions for:", sample_name)) +
+    theme_minimal() +
+    coord_fixed()
+  
+  print(p)
+  
+  # Manual input of boundaries
+  cat("\nLooking at the plot, identify coordinate ranges for each hypothalamus\n")
+  cat("Left hypothalamus - from which mouse/treatment?\n")
+  
+  # Left region
+  mouse1 <- readline("Mouse ID (e.g., Mouse1): ")
+  treatment1 <- readline("Treatment (ctrl/DHT/DHT+E2/E2): ")
+  
+  cat("\nCoordinate boundaries for LEFT hypothalamus:\n")
+  x_min_1 <- as.numeric(readline("  Min imagecol: "))
+  x_max_1 <- as.numeric(readline("  Max imagecol: "))
+  y_min_1 <- as.numeric(readline("  Min imagerow: "))
+  y_max_1 <- as.numeric(readline("  Max imagerow: "))
+  
+  # Right region
+  cat("\nRight hypothalamus - from which mouse/treatment?\n")
+  mouse2 <- readline("Mouse ID (e.g., Mouse2): ")
+  treatment2 <- readline("Treatment (ctrl/DHT/DHT+E2/E2): ")
+  
+  cat("\nCoordinate boundaries for RIGHT hypothalamus:\n")
+  x_min_2 <- as.numeric(readline("  Min imagecol: "))
+  x_max_2 <- as.numeric(readline("  Max imagecol: "))
+  y_min_2 <- as.numeric(readline("  Min imagerow: "))
+  y_max_2 <- as.numeric(readline("  Max imagerow: "))
+  
+  # Assign metadata
+  left_cells <- cells[
+    coords$imagecol >= x_min_1 & coords$imagecol <= x_max_1 &
+      coords$imagerow >= y_min_1 & coords$imagerow <= y_max_1
+  ]
+  
+  right_cells <- cells[
+    coords$imagecol >= x_min_2 & coords$imagecol <= x_max_2 &
+      coords$imagerow >= y_min_2 & coords$imagerow <= y_max_2
+  ]
+  
+  seurat_obj$mouse_id[left_cells] <- mouse1
+  seurat_obj$treatment[left_cells] <- treatment1
+  
+  seurat_obj$mouse_id[right_cells] <- mouse2
+  seurat_obj$treatment[right_cells] <- treatment2
+  
+  # Verify visually
+  cells_annotated <- c(left_cells, right_cells)
+  coords_check <- seurat_obj@meta.data[cells_annotated, c("imagecol", "imagerow", "treatment")]
+  
+  p_check <- ggplot(coords_check, aes(x = imagecol, y = imagerow, color = treatment)) +
+    geom_point(size = 0.5) +
+    ggtitle(paste("Verification:", sample_name)) +
+    theme_minimal() +
+    coord_fixed()
+  
+  print(p_check)
+  
+  return(seurat_obj)
+}
+
+# Initialize metadata columns
+merged_filt$mouse_id <- NA
+merged_filt$treatment <- NA
+
+# Run for each sample
+merged_filt <- assign_regions_interactive(merged_filt, "sample_979_984")
+merged_filt <- assign_regions_interactive(merged_filt, "sample_992_986")
+merged_filt <- assign_regions_interactive(merged_filt, "sample_993_987")
+merged_filt <- assign_regions_interactive(merged_filt, "sample_TL_982")
+
+# Final check
+table(merged_filt$treatment, merged_filt$sample_id)
+table(merged_filt$mouse_id, merged_filt$treatment)
+
+# Save annotated object
+# Remove scale.data to reduce size
+merged_filt_backup <- DietSeurat(
+  merged_filt,
+  counts = TRUE,
+  data = TRUE,
+  scale.data = FALSE,  # Remove scaled data
+  dimreducs = c("pca", "harmony", "umap")
+)
+
+#qsave(merged_filt_backup, "backup_merged_filt_sparse.qs")
+#qsave(merged_filt, "backup_merged_filt.qs")
+str(merged_filt_backup)
+
+# Load your data
+merged_filt <- qread("backup_merged_filt_sparse.qs")
+
+# Get variable features
+var_features <- merged_filt[["RNA"]]@var.features
+
+# Re-scale (keep this, it's fast)
+merged_filt <- ScaleData(merged_filt, features = var_features, verbose =TRUE)
+
+# PCA - REDUCED to 30 dims (much faster, no loss in practice)
+merged_filt <- RunPCA(merged_filt, features = var_features, npcs = 30, verbose = TRUE)
+
+# Harmony - FASTER settings
+merged_filt <- RunHarmony(
+  merged_filt,
+  group.by.vars = "sample_id",
+  dims.use = 1:30,              # 30 instead of 50
+  theta = 1,
+  lambda = 1,
+  sigma = 0.1,
+  nclust = 30,                  # Reduced from 50
+  max.iter.harmony = 10,        # Reduced from 15
+  max.iter.cluster = 15,        # Reduced from 20
   verbose = TRUE
 )
 
-# ── Harmony (batch = sample_folder) ────────────────────────────────────────────
-visium_combined <- RunHarmony(
-  object = visium_combined,
-  group.by.vars = BATCH_VAR,
-  reduction = "pca",
-  dims.use = HARMONY_DIMS,
-  assay.use = DefaultAssay(visium_combined),
+# OR increase limit much higher
+options(future.globals.maxSize = 50000 * 1024^2)  # 10GB
+
+# FindNeighbors - MUCH FASTER with sparse graph
+merged_filt <- FindNeighbors(
+  merged_filt,
+  reduction = "harmony",
+  dims = 1:30,                  # 30 instead of 50
+  k.param = 15,                 # 15 instead of 20 (faster)
+  prune.SNN = 1/15,            # Prune weak edges (MAJOR speedup)
   verbose = TRUE
 )
 
-# ── UMAP + neighbors + clusters on Harmony ────────────────────────────────────
-visium_combined <- RunUMAP(visium_combined, reduction = "harmony", dims = UMAP_DIMS, verbose = TRUE)
-suppressPackageStartupMessages({ library(Seurat); library(future); library(qs) })
-
-## ---- run ONLY after your RunUMAP(...) call ----
-## keep everything sequential to avoid future.globals limits
-old_plan <- future::plan(sequential)
-on.exit(future::plan(old_plan), add = TRUE)
-options(future.globals.maxSize = Inf)
-
-## 1) Build SNN on Harmony (if not already present)
-if (!any(grepl("_snn$", SeuratObject::Graphs(visium_combined)))) {
-  visium_combined <- FindNeighbors(
-    visium_combined,
-    reduction = "harmony",
-    dims      = UMAP_DIMS,
-    nn.method = "annoy",   # scalable; Seurat v5 ignores extra Annoy args
-    verbose   = TRUE
-  )
-}
-
-## 2) Cluster using the SNN we just made (Louvain = algorithm 1)
-snn_name <- grep("_snn$", SeuratObject::Graphs(visium_combined), value = TRUE)[1]
-stopifnot(!is.na(snn_name))
-visium_combined <- FindClusters(
-  visium_combined,
-  graph.name  = snn_name,
-  algorithm   = 1,           # or 3 = SLM
-  resolution  = RESOLUTION,
-  random.seed = 1337,
-  verbose     = TRUE
+# FindClusters - Should be quick now
+merged_filt <- FindClusters(
+  merged_filt,
+  resolution = 0.5,
+  algorithm = 1,                # Louvain often faster than Leiden for 1M cells
+  verbose = TRUE
 )
 
-## 3) quick sanity check (does NOT rerun UMAP)
-clust_ids <- Idents(visium_combined)
-message(sprintf("clusters found: %d", length(unique(clust_ids))))
-print(sort(table(clust_ids), decreasing = TRUE)[1:10])
+# UMAP - FAST settings
+merged_filt <- RunUMAP(
+  merged_filt,
+  reduction = "harmony",
+  dims = 1:30,                  # 30 dims
+  n.neighbors = 15,             # Keep this
+  min.dist = 0.3,               # 0.3 instead of 0.01 (faster, still good)
+  n.epochs = 200,               # 200 instead of 500 (MUCH faster)
+  verbose = TRUE
+)
 
-## 4) save (uses your OUT path)
-qs::qsave(visium_combined, OUT)
-message("\n✔ Saved integrated object:\n  ", OUT)
+# Save immediately!
+#qsave(merged_filt, "merged_filt_clustered.qs", nthreads = 8)
+merged_filt <- qread(r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\objects\merged_filt_clustered.qs)")
+all_markers <- read.csv(r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\Dataout\DGE\ALLClusters\cluster_markers.csv)")
+
+# Visualize
+DimPlot(merged_filt, group.by = "treatment")
+DimPlot(merged_filt, group.by = "seurat_clusters", label = TRUE)
+DimPlot(merged_filt, split.by = "treatment", group.by = "seurat_clusters")
+
+# Find markers for all clusters
+all_markers <- FindAllMarkers(
+  merged_filt,
+  only.pos = TRUE,
+  min.pct = 0.25,
+  logfc.threshold = 0.5,
+  verbose = TRUE
+)
+
+# Save markers
+write.csv(all_markers, "cluster_markers.csv", row.names = FALSE)
+
+# Top 5 markers per cluster
+top5 <- all_markers %>%
+  group_by(cluster) %>%
+  top_n(n = 5, wt = avg_log2FC)
+
+print(top5, n=95)
+
+# Visualize top markers
+DoHeatmap(merged_filt, features = top5$gene, size = 3, angle = 90) + NoLegend()
+
+FeaturePlot(merged_filt, features = c(
+  "Agrp",      # AgRP neurons - ARC hunger neurons
+  "Pomc",      # POMC neurons - ARC satiety neurons
+  "Npy",       # NPY - co-expressed with AgRP
+  "Cartpt",    # CART - co-expressed with POMC
+  "Ghrh",      # Growth hormone neurons - ARC
+  "Tac1",      # Substance P - some ARC neurons
+  "Kiss1",     # Kisspeptin - ARC reproductive neurons
+  "Th"         # Tyrosine hydroxylase - dopamine ARC neurons
+), ncol = 4)
+
+# Comprehensive hypothalamic marker dotplot
+DotPlot(merged_filt, features = c(
+  # ARC markers
+  "Agrp", "Pomc", "Npy", "Cartpt", "Ghrh", "Kiss1", "Th",
+  # LHA markers
+  "Hcrt", "Pmch",
+  # PVN/SON markers
+  "Avp", "Oxt", "Crh", "Trh", "Sim1",
+  # VMH markers
+  "Nr5a1", "Fezf1",
+  # DMH markers
+  "Bdnf", "Lepr",
+  # Neuronal types
+  "Slc17a6", "Gad1", "Gad2",
+  # Other key genes
+  "Cck", "Pvalb", "Sst", "Vip"
+)) + 
+  RotatedAxis() +
+  ggtitle("Hypothalamic Cell Type Markers")
+
+FeaturePlot(merged_filt, features = "Pomc", order = TRUE, raster=TRUE)
+DimPlot(merged_filt, group.by = "seurat_clusters", label = TRUE, raster=TRUE)
+
+# Comprehensive marker dotplot for final annotation
+DotPlot(merged_filt, features = c(
+  # Neuronal markers
+  "Rbfox3", "Snap25", "Syn1",
+  # Excitatory vs inhibitory
+  "Slc17a6", "Slc17a7", "Gad1", "Gad2", "Slc32a1",
+  # Hypothalamic neurons
+  "Pomc", "Cartpt", "Agrp", "Npy",
+  "Hcrt", "Pmch",
+  "Avp", "Oxt", "Crh", "Trh",
+  "Cck", "Sst", "Vip", "Pvalb",
+  # Glial cells
+  "Gja1", "Aqp4", "Aldh1l1", "Gfap",  # Astrocytes
+  "Cldn11", "Mag", "Mog", "Mbp",      # Oligodendrocytes
+  "Pdgfra", "Cspg4",                  # OPCs
+  "Hexb", "C1qa", "Csf1r", "Cx3cr1",  # Microglia
+  # Vascular
+  "Cldn5", "Pecam1", "Flt1",          # Endothelial
+  "Pdgfrb", "Rgs5", "Acta2",          # Pericytes/SMC
+  # Other
+  "Foxj1", "Ccdc153",                 # Ependymal
+  "Ttr", "Ptgds"                      # Choroid plexus
+), cluster.idents = TRUE) + 
+  RotatedAxis() +
+  theme(axis.text.x = element_text(size = 8)) +
+  ggtitle("Comprehensive Cell Type Markers")
+
+
+# Set output directory
+output_dir <- "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout/DGE/ALLClusters"
+
+# Identify POMC+ and AGRP+ cells
+pomc_cells <- colnames(merged_filt)[GetAssayData(merged_filt, layer = "data")["Pomc",] > 0]
+agrp_cells <- colnames(merged_filt)[GetAssayData(merged_filt, layer = "data")["Agrp",] > 0]
+
+cat("POMC+ cells found:", length(pomc_cells), "\n")
+cat("AGRP+ cells found:", length(agrp_cells), "\n")
+
+# Base annotations
+base_annotations <- c(
+  "0" = "Glutamatergic Neurons",
+  "1" = "Glutamatergic Neurons",
+  "2" = "Oligodendrocytes",
+  "3" = "GABAergic Neurons",
+  "4" = "CCK+ Neurons",
+  "5" = "Astrocytes",
+  "6" = "Endothelial Cells",
+  "7" = "Glutamatergic Neurons",
+  "8" = "Microglia",
+  "9" = "Orexin/MCH Neurons (LHA)",
+  "10" = "Oligodendrocyte Precursors",
+  "11" = "Glutamatergic Neurons",
+  "12" = "Glutamatergic Neurons",
+  "13" = "Oligodendrocytes",
+  "14" = "Parvalbumin+ Interneurons",
+  "15" = "Magnocellular Neurons (PVN/SON)",
+  "16" = "MCH Neurons (LHA)",
+  "17" = "Ependymal Cells",
+  "18" = "Choroid Plexus Epithelial"
+)
+
+# Create annotation vector
+clusters <- as.character(merged_filt$seurat_clusters)
+names(clusters) <- colnames(merged_filt)
+cell_type_detailed <- base_annotations[clusters]
+names(cell_type_detailed) <- names(clusters)
+
+# Override with ARC neurons
+cell_type_detailed[pomc_cells] <- "POMC+ Neurons (ARC)"
+cell_type_detailed[agrp_cells] <- "AGRP+ Neurons (ARC)"
+
+# Add using AddMetaData
+merged_filt <- AddMetaData(merged_filt, metadata = cell_type_detailed, col.name = "cell_type_detailed")
+
+# Check it worked
+table(merged_filt$cell_type_detailed)
+
+# Visualize
+DimPlot(merged_filt, group.by = "cell_type_detailed", label = TRUE, repel = TRUE, label.size = 2.5, raster = TRUE)
+
+# Save
+qsave(merged_filt, file.path(output_dir, "merged_filt_FINAL_annotated.qs"), nthreads = 8)
+
+# Better matte colors - more distinct
+nature_colors <- c(
+  "AGRP+ Neurons (ARC)" = "#8B4513",           # Saddle brown
+  "POMC+ Neurons (ARC)" = "#DC143C",           # Crimson
+  "Magnocellular Neurons (PVN/SON)" = "#4169E1", # Royal blue
+  "Orexin/MCH Neurons (LHA)" = "#20B2AA",      # Light sea green
+  "MCH Neurons (LHA)" = "#00CED1",             # Dark turquoise
+  "Glutamatergic Neurons" = "#696969",         # Dim gray
+  "GABAergic Neurons" = "#2F4F4F",             # Dark slate gray
+  "CCK+ Neurons" = "#FFD700",                  # Gold
+  "Parvalbumin+ Interneurons" = "#9370DB",     # Medium purple
+  "Astrocytes" = "#FF8C00",                    # Dark orange
+  "Oligodendrocytes" = "#9999CC",              # Periwinkle
+  "Oligodendrocyte Precursors" = "#87CEEB",    # Sky blue
+  "Microglia" = "#5F9EA0",                     # Cadet blue
+  "Endothelial Cells" = "#32CD32",             # Lime green
+  "Ependymal Cells" = "#6B8E23",               # Olive drab
+  "Choroid Plexus Epithelial" = "#8FBC8F"      # Dark sea green
+)
+
+# Your exact code with the color scheme
+DimPlot(merged_filt, 
+        group.by = "cell_type_detailed", 
+        cols = nature_colors,
+        label = TRUE, 
+        repel = TRUE, 
+        label.size = 2.5, 
+        raster = TRUE)
+
+
+# Check your metadata column names
+colnames(merged_filt@meta.data)
+
+# Look at sample_id values
+table(merged_filt$sample_id)
+
+# Check what treatment/condition column you actually have
+head(merged_filt@meta.data)
+
+
+# Check all treatments
+table(merged_filt$treatment)
+table(merged_filt$sample_id, merged_filt$treatment)
+
+# Set output directory
+output_dir <- "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout/DGE/ALLClusters"
+
+# Color scheme
+nature_colors <- c(
+  "AGRP+ Neurons (ARC)" = "#8B4513",
+  "POMC+ Neurons (ARC)" = "#DC143C",
+  "Magnocellular Neurons (PVN/SON)" = "#4169E1",
+  "Orexin/MCH Neurons (LHA)" = "#20B2AA",
+  "MCH Neurons (LHA)" = "#00CED1",
+  "Glutamatergic Neurons" = "#696969",
+  "GABAergic Neurons" = "#2F4F4F",
+  "CCK+ Neurons" = "#FFD700",
+  "Parvalbumin+ Interneurons" = "#9370DB",
+  "Astrocytes" = "#FF8C00",
+  "Oligodendrocytes" = "#9999CC",
+  "Oligodendrocyte Precursors" = "#87CEEB",
+  "Microglia" = "#5F9EA0",
+  "Endothelial Cells" = "#32CD32",
+  "Ependymal Cells" = "#6B8E23",
+  "Choroid Plexus Epithelial" = "#8FBC8F"
+)
+
+# Subset one control sample
+ctrl_slice <- subset(merged_filt, subset = sample_id == "sample_992_986")
+
+# Spatial plot
+SpatialDimPlot(ctrl_slice, 
+               group.by = "cell_type_detailed",
+               cols = nature_colors,
+               pt.size.factor = 1.8,
+               alpha = 1,
+               image.alpha = 0.3) +
+  ggtitle("Cell Type Mapping - Control") +
+  theme(legend.position = "right")
+
+merged_filt@meta.data %>%
+  filter(sample_id == "sample_992_986") %>%
+  select(mouse_id, treatment) %>%
+  distinct()
+
+# Spatial feature plots for POMC and AGRP
+p1 <- SpatialFeaturePlot(ctrl_slice, 
+                         features = "Pomc",
+                         pt.size.factor = 1.8,
+                         alpha = c(0.1, 1),
+                         image.alpha = 0.3) +
+  ggtitle("POMC Expression - Control")
+
+p2 <- SpatialFeaturePlot(ctrl_slice, 
+                         features = "Agrp",
+                         pt.size.factor = 1.8,
+                         alpha = c(0.1, 1),
+                         image.alpha = 0.3) +
+  ggtitle("AGRP Expression - Control")
+
+# Save
+#qsave(merged_filt, r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\objects\merged_filt_clustered.qs)")
+merged_filt <- qread(r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\objects\merged_filt_clustered.qs)")
+
+# Combined plot
+p_combined <- p1 | p2
+p_combined
+
+# ARC-specific marker genes
+arc_genes <- c(
+  # ARC hunger neurons
+  "Agrp", "Npy", "Pomc"
+)
+
+# Remove genes not in dataset
+arc_genes_present <- arc_genes[arc_genes %in% rownames(merged_filt)]
+
+cat("Plotting genes:", paste(arc_genes_present, collapse = ", "), "\n")
+
+# Create dotplot
+p <- DotPlot(merged_filt, 
+             features = arc_genes_present,
+             group.by = "cell_type_detailed",
+             cols = c("lightgrey", "red"),
+             dot.scale = 8,
+             cluster.idents = FALSE) +
+  RotatedAxis() +
+  theme(axis.text.x = element_text(size = 11, face = "italic"),
+        axis.text.y = element_text(size = 9),
+        legend.position = "right") +
+  ggtitle("Arcuate Nucleus Marker Expression") +
+  xlab("") + ylab("") 
+
+print(p)
+
+# Save
+ggsave(file.path(output_dir, "DotPlot_ARC_Markers.pdf"), 
+       plot = p, width = 10, height = 8, dpi = 300)
+
+ggsave(file.path(output_dir, "DotPlot_ARC_Markers.png"), 
+       plot = p, width = 10, height = 8, dpi = 300)
+
+cat("\nARC marker dotplot saved\n")
+
+
+#!/usr/bin/env Rscript
+# =============================================================================
+# Cell Distribution and UMAP Integration Visualization
+# =============================================================================
+# Purpose: Visualize cell type distribution across mice/groups and assess 
+#          integration quality using UMAP plots
+# Compatible with your existing Seurat analysis pipeline
+# =============================================================================
+
+library(Seurat)
+library(ggplot2)
+library(dplyr)
+library(patchwork)
+library(tidyr)
+
+# =============================================================================
+# SETUP: Define paths and color scheme
+# =============================================================================
+
+# Output directory
+output_dir <- "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout/DGE/ALLClusters"
+
+# Your exact color scheme from the analysis
+nature_colors <- c(
+  "AGRP+ Neurons (ARC)" = "#8B4513",           # Saddle brown
+  "POMC+ Neurons (ARC)" = "#DC143C",           # Crimson
+  "Magnocellular Neurons (PVN/SON)" = "#4169E1", # Royal blue
+  "Orexin/MCH Neurons (LHA)" = "#20B2AA",      # Light sea green
+  "MCH Neurons (LHA)" = "#00CED1",             # Dark turquoise
+  "Glutamatergic Neurons" = "#696969",         # Dim gray
+  "GABAergic Neurons" = "#2F4F4F",             # Dark slate gray
+  "CCK+ Neurons" = "#FFD700",                  # Gold
+  "Parvalbumin+ Interneurons" = "#9370DB",     # Medium purple
+  "Astrocytes" = "#FF8C00",                    # Dark orange
+  "Oligodendrocytes" = "#9999CC",              # Periwinkle
+  "Oligodendrocyte Precursors" = "#87CEEB",    # Sky blue
+  "Microglia" = "#5F9EA0",                     # Cadet blue
+  "Endothelial Cells" = "#32CD32",             # Lime green
+  "Ependymal Cells" = "#6B8E23",               # Olive drab
+  "Choroid Plexus Epithelial" = "#8FBC8F"      # Dark sea green
+)
+
+# Load your integrated object
+merged_filt <- qread(r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\objects\merged_filt_clustered.qs)")
+
+# Define treatment order for consistent plotting
+# Adjust these names if your data uses different treatment labels
+treatment_order <- c("Control", "Ctrl", "control", "ctrl", 
+                     "E2", "e2", 
+                     "DHT", "dht",
+                     "DHT+E2", "DHT_E2", "dht+e2", "dht_e2")
+
+# Get actual treatment values and filter to only those present
+actual_treatments <- unique(merged_filt@meta.data$treatment)
+treatment_order <- treatment_order[treatment_order %in% actual_treatments]
+
+# If no matches, just use the actual order found
+if(length(treatment_order) == 0) {
+  treatment_order <- sort(actual_treatments)
+  cat("Warning: Using alphabetical treatment order. Adjust 'treatment_order' variable if needed.\n")
+}
+
+# =============================================================================
+# PART 1: CELL TYPE DISTRIBUTION ACROSS MICE AND GROUPS
+# =============================================================================
+
+cat("\n")
+cat("╔════════════════════════════════════════════════════════════════════╗\n")
+cat("║         PART 1: CELL DISTRIBUTION VISUALIZATION                   ║\n")
+cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+
+# -----------------------------------------------------------------------------
+# 1A. Cell counts by mouse
+# -----------------------------------------------------------------------------
+
+cat("→ Creating cell distribution by mouse...\n")
+
+# Calculate cell counts and add combined label
+cell_counts_mouse <- merged_filt@meta.data %>%
+  group_by(mouse_id, treatment, cell_type_detailed) %>%
+  summarise(count = n(), .groups = "drop") %>%
+  group_by(mouse_id, treatment) %>%
+  mutate(percentage = count / sum(count) * 100) %>%
+  ungroup() %>%
+  mutate(mouse_label = paste0(mouse_id, "\n(", treatment, ")"))
+
+# Create proper ordered factor for mouse labels
+mouse_order_df <- cell_counts_mouse %>%
+  select(mouse_id, treatment, mouse_label) %>%
+  distinct() %>%
+  mutate(treatment = factor(treatment, levels = treatment_order)) %>%
+  arrange(treatment, mouse_id)
+
+mouse_label_levels <- mouse_order_df$mouse_label
+
+# Apply ordering to main data
+cell_counts_mouse <- cell_counts_mouse %>%
+  mutate(mouse_label = factor(mouse_label, levels = mouse_label_levels))
+
+# Stacked bar plot - absolute counts
+p1_abs <- ggplot(cell_counts_mouse, aes(x = mouse_label, y = count, fill = cell_type_detailed)) +
+  geom_bar(stat = "identity", width = 0.7) +
+  scale_fill_manual(values = nature_colors) +
+  labs(title = "Cell Type Distribution Across Mice (Absolute Counts)",
+       x = "Mouse ID (Treatment Group)",
+       y = "Number of Cells",
+       fill = "Cell Type") +
+  theme_classic(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1),
+        legend.position = "right",
+        legend.text = element_text(size = 9),
+        plot.title = element_text(face = "bold", hjust = 0.5))
+
+# Stacked bar plot - percentages
+p1_pct <- ggplot(cell_counts_mouse, aes(x = mouse_label, y = percentage, fill = cell_type_detailed)) +
+  geom_bar(stat = "identity", width = 0.7) +
+  scale_fill_manual(values = nature_colors) +
+  labs(title = "Cell Type Distribution Across Mice (Percentage)",
+       x = "Mouse ID (Treatment Group)",
+       y = "Percentage (%)",
+       fill = "Cell Type") +
+  theme_classic(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1),
+        legend.position = "right",
+        legend.text = element_text(size = 9),
+        plot.title = element_text(face = "bold", hjust = 0.5))
+
+# Save individual plots
+ggsave(file.path(output_dir, "CellDistribution_byMouse_Absolute.pdf"), 
+       plot = p1_abs, width = 12, height = 8)
+ggsave(file.path(output_dir, "CellDistribution_byMouse_Absolute.png"), 
+       plot = p1_abs, width = 12, height = 8, dpi = 300)
+
+ggsave(file.path(output_dir, "CellDistribution_byMouse_Percentage.pdf"), 
+       plot = p1_pct, width = 12, height = 8)
+ggsave(file.path(output_dir, "CellDistribution_byMouse_Percentage.png"), 
+       plot = p1_pct, width = 12, height = 8, dpi = 300)
+
+cat("  ✓ Mouse distribution plots saved\n\n")
+
+# -----------------------------------------------------------------------------
+# 1B. Cell counts by treatment group
+# -----------------------------------------------------------------------------
+
+cat("→ Creating cell distribution by treatment group...\n")
+
+# Calculate cell counts by treatment
+cell_counts_group <- merged_filt@meta.data %>%
+  group_by(treatment, cell_type_detailed) %>%
+  summarise(count = n(), .groups = "drop") %>%
+  group_by(treatment) %>%
+  mutate(percentage = count / sum(count) * 100) %>%
+  ungroup() %>%
+  mutate(treatment = factor(treatment, levels = treatment_order))
+
+# Stacked bar plot - absolute counts
+p2_abs <- ggplot(cell_counts_group, aes(x = treatment, y = count, fill = cell_type_detailed)) +
+  geom_bar(stat = "identity", width = 0.6) +
+  scale_fill_manual(values = nature_colors) +
+  labs(title = "Cell Type Distribution Across Treatment Groups (Absolute Counts)",
+       x = "Treatment Group",
+       y = "Number of Cells",
+       fill = "Cell Type") +
+  theme_classic(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 0, hjust = 0.5, size = 11),
+        legend.position = "right",
+        legend.text = element_text(size = 9),
+        plot.title = element_text(face = "bold", hjust = 0.5))
+
+# Stacked bar plot - percentages
+p2_pct <- ggplot(cell_counts_group, aes(x = treatment, y = percentage, fill = cell_type_detailed)) +
+  geom_bar(stat = "identity", width = 0.6) +
+  scale_fill_manual(values = nature_colors) +
+  labs(title = "Cell Type Distribution Across Treatment Groups (Percentage)",
+       x = "Treatment Group",
+       y = "Percentage (%)",
+       fill = "Cell Type") +
+  theme_classic(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 0, hjust = 0.5, size = 11),
+        legend.position = "right",
+        legend.text = element_text(size = 9),
+        plot.title = element_text(face = "bold", hjust = 0.5))
+
+# Save plots
+ggsave(file.path(output_dir, "CellDistribution_byGroup_Absolute.pdf"), 
+       plot = p2_abs, width = 10, height = 8)
+ggsave(file.path(output_dir, "CellDistribution_byGroup_Absolute.png"), 
+       plot = p2_abs, width = 10, height = 8, dpi = 300)
+
+ggsave(file.path(output_dir, "CellDistribution_byGroup_Percentage.pdf"), 
+       plot = p2_pct, width = 10, height = 8)
+ggsave(file.path(output_dir, "CellDistribution_byGroup_Percentage.png"), 
+       plot = p2_pct, width = 10, height = 8, dpi = 300)
+
+cat("  ✓ Treatment group distribution plots saved\n\n")
+
+# -----------------------------------------------------------------------------
+# 1C. Heatmap of cell type proportions
+# -----------------------------------------------------------------------------
+
+cat("→ Creating proportion heatmap...\n")
+
+# Create matrix for heatmap using ordered mouse labels
+prop_matrix <- cell_counts_mouse %>%
+  select(mouse_label, cell_type_detailed, percentage) %>%
+  distinct() %>%
+  pivot_wider(names_from = cell_type_detailed, values_from = percentage, values_fill = 0)
+
+# Convert to matrix (preserving order from factor levels)
+prop_mat <- as.matrix(prop_matrix[,-1])
+rownames(prop_mat) <- as.character(prop_matrix$mouse_label)
+
+# Heatmap plot
+library(pheatmap)
+pdf(file.path(output_dir, "CellDistribution_Heatmap.pdf"), width = 12, height = 6)
+pheatmap(t(prop_mat),
+         color = colorRampPalette(c("white", "red"))(100),
+         cluster_rows = FALSE,
+         cluster_cols = FALSE,
+         display_numbers = TRUE,
+         number_format = "%.1f",
+         fontsize = 10,
+         fontsize_number = 8,
+         main = "Cell Type Proportions Across Mice (%)")
+dev.off()
+
+cat("  ✓ Heatmap saved\n\n")
+
+# =============================================================================
+# PART 2: UMAP VISUALIZATION OF INTEGRATION QUALITY
+# =============================================================================
+
+cat("\n")
+cat("╔════════════════════════════════════════════════════════════════════╗\n")
+cat("║         PART 2: UMAP INTEGRATION QUALITY ASSESSMENT                ║\n")
+cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+
+# -----------------------------------------------------------------------------
+# 2A. Overall UMAP with cell types (reference)
+# -----------------------------------------------------------------------------
+
+cat("→ Creating reference UMAP...\n")
+
+p_ref <- DimPlot(merged_filt, 
+                 reduction = "umap",
+                 group.by = "cell_type_detailed",
+                 cols = nature_colors,
+                 label = TRUE,
+                 repel = TRUE,
+                 label.size = 3,
+                 pt.size = 0.5,
+                 raster = TRUE) +
+  ggtitle("Cell Types - Integrated UMAP") +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5),
+        legend.position = "right")
+
+ggsave(file.path(output_dir, "UMAP_CellTypes_Reference.pdf"), 
+       plot = p_ref, width = 12, height = 8)
+ggsave(file.path(output_dir, "UMAP_CellTypes_Reference.png"), 
+       plot = p_ref, width = 12, height = 8, dpi = 300)
+
+cat("  ✓ Reference UMAP saved\n\n")
+
+# -----------------------------------------------------------------------------
+# 2B. UMAP split by mouse
+# -----------------------------------------------------------------------------
+
+cat("→ Creating UMAP split by mouse...\n")
+
+# Split UMAP by mouse - showing cell types
+p_mouse_split <- DimPlot(merged_filt,
+                         reduction = "umap",
+                         group.by = "cell_type_detailed",
+                         split.by = "mouse_id",
+                         cols = nature_colors,
+                         pt.size = 0.3,
+                         ncol = 4,
+                         raster = TRUE) +
+  ggtitle("Integration Quality - Cell Types by Mouse") +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5),
+        strip.text = element_text(face = "bold", size = 10))
+
+ggsave(file.path(output_dir, "UMAP_Integration_byMouse.pdf"), 
+       plot = p_mouse_split, width = 16, height = 12)
+ggsave(file.path(output_dir, "UMAP_Integration_byMouse.png"), 
+       plot = p_mouse_split, width = 16, height = 12, dpi = 300)
+
+# Alternative: Show mouse identity without cell types
+p_mouse_id <- DimPlot(merged_filt,
+                      reduction = "umap",
+                      group.by = "mouse_id",
+                      pt.size = 0.5,
+                      raster = TRUE) +
+  ggtitle("Sample Integration - Mouse Identity") +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5),
+        legend.position = "right")
+
+ggsave(file.path(output_dir, "UMAP_MouseIdentity.pdf"), 
+       plot = p_mouse_id, width = 10, height = 8)
+ggsave(file.path(output_dir, "UMAP_MouseIdentity.png"), 
+       plot = p_mouse_id, width = 10, height = 8, dpi = 300)
+
+cat("  ✓ Mouse integration plots saved\n\n")
+
+# -----------------------------------------------------------------------------
+# 2C. UMAP split by treatment group
+# -----------------------------------------------------------------------------
+
+cat("→ Creating UMAP split by treatment group...\n")
+
+# Split UMAP by treatment - showing cell types
+p_treatment_split <- DimPlot(merged_filt,
+                             reduction = "umap",
+                             group.by = "cell_type_detailed",
+                             split.by = "treatment",
+                             cols = nature_colors,
+                             pt.size = 0.3,
+                             ncol = 2,
+                             raster = TRUE) +
+  ggtitle("Integration Quality - Cell Types by Treatment") +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5),
+        strip.text = element_text(face = "bold", size = 12))
+
+ggsave(file.path(output_dir, "UMAP_Integration_byTreatment.pdf"), 
+       plot = p_treatment_split, width = 16, height = 8)
+ggsave(file.path(output_dir, "UMAP_Integration_byTreatment.png"), 
+       plot = p_treatment_split, width = 16, height = 8, dpi = 300)
+
+# Alternative: Show treatment identity
+p_treatment_id <- DimPlot(merged_filt,
+                          reduction = "umap",
+                          group.by = "treatment",
+                          pt.size = 0.5,
+                          raster = TRUE) +
+  ggtitle("Sample Integration - Treatment Groups") +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5),
+        legend.position = "right")
+
+ggsave(file.path(output_dir, "UMAP_TreatmentIdentity.pdf"), 
+       plot = p_treatment_id, width = 10, height = 8)
+ggsave(file.path(output_dir, "UMAP_TreatmentIdentity.png"), 
+       plot = p_treatment_id, width = 10, height = 8, dpi = 300)
+
+cat("  ✓ Treatment group integration plots saved\n\n")
+
+# -----------------------------------------------------------------------------
+# 2D. Side-by-side comparison
+# -----------------------------------------------------------------------------
+
+cat("→ Creating side-by-side comparison plots...\n")
+
+# Combined plot: Cell types + Mouse ID + Treatment
+p_combined <- (p_ref | p_mouse_id | p_treatment_id) +
+  plot_layout(guides = "collect") &
+  theme(legend.position = "bottom")
+
+ggsave(file.path(output_dir, "UMAP_Integration_Comparison.pdf"), 
+       plot = p_combined, width = 18, height = 6)
+ggsave(file.path(output_dir, "UMAP_Integration_Comparison.png"), 
+       plot = p_combined, width = 18, height = 6, dpi = 300)
+
+cat("  ✓ Comparison plots saved\n\n")
+
+# -----------------------------------------------------------------------------
+# 2E. Individual mouse UMAPs (faceted)
+# -----------------------------------------------------------------------------
+
+cat("→ Creating individual mouse UMAP grid...\n")
+
+# Get unique mice
+mice <- unique(merged_filt$mouse_id)
+
+# Create individual plots for each mouse
+mouse_plots <- lapply(mice, function(m) {
+  subset_obj <- subset(merged_filt, subset = mouse_id == m)
+  DimPlot(subset_obj,
+          reduction = "umap",
+          group.by = "cell_type_detailed",
+          cols = nature_colors,
+          pt.size = 0.5,
+          raster = TRUE) +
+    ggtitle(m) +
+    theme(plot.title = element_text(face = "bold", hjust = 0.5),
+          legend.position = "none")
+})
+
+# Combine all mouse plots
+p_all_mice <- wrap_plots(mouse_plots, ncol = 2) +
+  plot_layout(guides = "collect") &
+  theme(legend.position = "bottom")
+
+ggsave(file.path(output_dir, "UMAP_IndividualMice_Grid.pdf"), 
+       plot = p_all_mice, width = 14, height = 14)
+ggsave(file.path(output_dir, "UMAP_IndividualMice_Grid.png"), 
+       plot = p_all_mice, width = 14, height = 14, dpi = 300)
+
+cat("  ✓ Individual mouse grid saved\n\n")
+
+# =============================================================================
+# PART 3: SUMMARY STATISTICS
+# =============================================================================
+
+cat("\n")
+cat("╔════════════════════════════════════════════════════════════════════╗\n")
+cat("║                    SUMMARY STATISTICS                              ║\n")
+cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+
+# Cell counts summary
+cat("→ Cell counts by mouse:\n")
+print(merged_filt@meta.data %>%
+        group_by(mouse_id) %>%
+        summarise(n_cells = n()) %>%
+        arrange(desc(n_cells)))
+
+cat("\n→ Cell counts by treatment:\n")
+print(merged_filt@meta.data %>%
+        group_by(treatment) %>%
+        summarise(n_cells = n()) %>%
+        arrange(desc(n_cells)))
+
+cat("\n→ Cell counts by cell type:\n")
+print(merged_filt@meta.data %>%
+        group_by(cell_type_detailed) %>%
+        summarise(n_cells = n()) %>%
+        arrange(desc(n_cells)))
+
+# Save summary table
+summary_table <- merged_filt@meta.data %>%
+  mutate(treatment = factor(treatment, levels = treatment_order)) %>%
+  arrange(treatment, mouse_id) %>%
+  group_by(mouse_id, treatment, cell_type_detailed) %>%
+  summarise(n_cells = n(), .groups = "drop") %>%
+  pivot_wider(names_from = cell_type_detailed, values_from = n_cells, values_fill = 0)
+
+write.csv(summary_table, 
+          file.path(output_dir, "CellDistribution_Summary.csv"),
+          row.names = FALSE)
+
+cat("\n→ Summary table saved\n")
+
+# =============================================================================
+# COMPLETION MESSAGE
+# =============================================================================
+
+cat("\n")
+cat("╔════════════════════════════════════════════════════════════════════╗\n")
+cat("║                    ANALYSIS COMPLETE!                              ║\n")
+cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+
+cat("Generated files:\n")
+cat("  Cell Distribution Plots:\n")
+cat("    - CellDistribution_byMouse_Absolute.pdf/png\n")
+cat("    - CellDistribution_byMouse_Percentage.pdf/png\n")
+cat("    - CellDistribution_byGroup_Absolute.pdf/png\n")
+cat("    - CellDistribution_byGroup_Percentage.pdf/png\n")
+cat("    - CellDistribution_Heatmap.pdf\n")
+cat("\n  UMAP Integration Plots:\n")
+cat("    - UMAP_CellTypes_Reference.pdf/png\n")
+cat("    - UMAP_Integration_byMouse.pdf/png\n")
+cat("    - UMAP_Integration_byTreatment.pdf/png\n")
+cat("    - UMAP_MouseIdentity.pdf/png\n")
+cat("    - UMAP_TreatmentIdentity.pdf/png\n")
+cat("    - UMAP_Integration_Comparison.pdf/png\n")
+cat("    - UMAP_IndividualMice_Grid.pdf/png\n")
+cat("\n  Summary Tables:\n")
+cat("    - CellDistribution_Summary.csv\n")
+cat("\nAll files saved to:", output_dir, "\n")
+
+#!/usr/bin/env Rscript
+# Spatial Cell Segmentation Visualization
+library(Seurat)
+library(ggplot2)
+library(data.table)
+
+output_dir <- "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout/Segmentation"
+dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
+
+merged_filt <- qread(r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\objects\merged_filt_clustered.qs)")
+
+nature_colors <- c(
+  "AGRP+ Neurons (ARC)" = "#8B4513", "POMC+ Neurons (ARC)" = "#DC143C",
+  "Magnocellular Neurons (PVN/SON)" = "#4169E1", "Orexin/MCH Neurons (LHA)" = "#20B2AA",
+  "MCH Neurons (LHA)" = "#00CED1", "Glutamatergic Neurons" = "#696969",
+  "GABAergic Neurons" = "#2F4F4F", "CCK+ Neurons" = "#FFD700",
+  "Parvalbumin+ Interneurons" = "#9370DB", "Astrocytes" = "#FF8C00",
+  "Oligodendrocytes" = "#9999CC", "Oligodendrocyte Precursors" = "#87CEEB",
+  "Microglia" = "#5F9EA0", "Endothelial Cells" = "#32CD32",
+  "Ependymal Cells" = "#6B8E23", "Choroid Plexus Epithelial" = "#8FBC8F"
+)
+
+# Get all data
+all_coords <- data.frame()
+for (img in Images(merged_filt)) {
+  coords <- GetTissueCoordinates(merged_filt, image = img)
+  coords$image_name <- img
+  coords$barcode <- rownames(coords)
+  all_coords <- rbind(all_coords, coords)
+}
+
+meta <- merged_filt@meta.data
+meta$barcode <- rownames(meta)
+spatial_data <- merge(all_coords, meta, by = "barcode", all.x = TRUE)
+
+if(!"sample_id" %in% colnames(spatial_data)) {
+  spatial_data$sample_id <- spatial_data$image_name
+}
+
+sample_col <- if("sample_id" %in% colnames(spatial_data)) "sample_id" else "image_name"
+
+# Calculate spacing from 100 random nearest neighbors
+calc_spacing <- function(df) {
+  set.seed(123)
+  n_sample <- min(100, nrow(df))
+  idx <- sample(1:nrow(df), n_sample)
+  
+  dists <- sapply(idx, function(i) {
+    d <- sqrt((df$x - df$x[i])^2 + (df$y - df$y[i])^2)
+    sort(d)[2]  # Second smallest (first is self)
+  })
+  
+  median(dists)
+}
+
+# Plot each sample
+for (samp in unique(spatial_data[[sample_col]])) {
+  cat("\n=== Processing:", samp, "===\n")
+  
+  sample_data <- spatial_data[spatial_data[[sample_col]] == samp, ]
+  
+  # Calculate spacing
+  spacing <- calc_spacing(sample_data)
+  half_size <- spacing * 0.51
+  
+  cat("Bins:", nrow(sample_data), "| Spacing:", round(spacing, 4), 
+      "| Square half-size:", round(half_size, 4), "\n")
+  
+  # Create polygons efficiently using data.table
+  cat("Creating polygons...\n")
+  dt <- as.data.table(sample_data)
+  
+  polygons <- dt[, .(
+    x = c(.SD$x - half_size, .SD$x + half_size, .SD$x + half_size, .SD$x - half_size, .SD$x - half_size),
+    y = c(.SD$y - half_size, .SD$y - half_size, .SD$y + half_size, .SD$y + half_size, .SD$y - half_size)
+  ), by = .(id = barcode, cell_type = cell_type_detailed)]
+  
+  cat("Plotting...\n")
+  p <- ggplot(polygons, aes(x = x, y = y, group = id, fill = cell_type)) +
+    geom_polygon(color = NA) +
+    scale_fill_manual(values = nature_colors, na.value = "grey90") +
+    coord_equal() +
+    theme_void() +
+    labs(title = paste("Visium HD 8μm -", samp), fill = "Cell Type") +
+    theme(legend.position = "right",
+          plot.title = element_text(hjust = 0.5, size = 14))
+  
+  # Save both PDF and PNG
+  ggsave(file.path(output_dir, paste0("Segmented_", samp, ".pdf")), 
+         plot = p, width = 14, height = 12)
+  ggsave(file.path(output_dir, paste0("Segmented_", samp, ".png")), 
+         plot = p, width = 14, height = 12, dpi = 300)
+  
+  cat("✓ Saved PDF and PNG\n")
+}
+
+cat("\n✓ All done!\n")
+
+library(Seurat)
+library(ggplot2)
+
+# Setup (assuming these are already defined from your previous run)
+# If not, uncomment and set them:
+# output_dir <- "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout/Segmentation"
+# merged_filt <- qread(r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\objects\merged_filt_clustered.qs)")
+
+output_dir <- "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout/Segmentation"
+
+# Get coordinates for sample 992
+coords_992 <- GetTissueCoordinates(merged_filt, image = "sample_992_986")
+coords_992$barcode <- rownames(coords_992)
+
+# Get Pomc expression
+pomc_data <- FetchData(merged_filt, vars = "Pomc", cells = rownames(coords_992))
+pomc_data$barcode <- rownames(pomc_data)
+
+# Merge
+sample_992 <- merge(coords_992, pomc_data, by = "barcode")
+
+cat("Bins:", nrow(sample_992), "\n")
+cat("Pomc range:", min(sample_992$Pomc), "to", max(sample_992$Pomc), "\n")
+
+# Function
+calc_bin_spacing <- function(df) {
+  idx <- sample(1:nrow(df), min(500, nrow(df)))
+  dists <- sapply(idx, function(i) {
+    d <- sqrt((df$x - df$x[i])^2 + (df$y - df$y[i])^2)
+    sort(d)[2]
+  })
+  median(dists)
+}
+
+bin_spacing <- calc_bin_spacing(sample_992)
+half_size <- bin_spacing * 0.52
+
+cat("Creating polygons...\n")
+polygons <- do.call(rbind, lapply(1:nrow(sample_992), function(i) {
+  data.frame(
+    x = sample_992$x[i] + c(-half_size, half_size, half_size, -half_size, -half_size),
+    y = sample_992$y[i] + c(-half_size, -half_size, half_size, half_size, -half_size),
+    id = sample_992$barcode[i],
+    Pomc = sample_992$Pomc[i]
+  )
+}))
+
+p <- ggplot(polygons, aes(x = x, y = y, group = id, fill = Pomc)) +
+  geom_polygon(color = "black", linewidth = 0.01) +  # VERY thin black outline
+  scale_fill_gradient(low = "white", high = "firebrick4", na.value = "grey90") +
+  coord_equal() +
+  theme_void() +
+  labs(title = "Pomc Expression - Sample 992", fill = "Expression")
+p
+ggsave(file.path(output_dir, "Pomc_992_outlined.pdf"), p, width = 14, height = 12)
+ggsave(file.path(output_dir, "Pomc_992_outlined.png"), p, width = 14, height = 12, dpi = 900)
+
+cat("Done!\n")
+
+# Look at cells (Run after loading object)
+# cells per treatment × mouse
+table(merged_filt$treatment, merged_filt$mouse_id)
+head(merged_filt@meta.data)
+
+# Create a combined mouse × treatment metadata column
+merged_filt$mouse_treatment <- paste(merged_filt$mouse_id,
+                                     merged_filt$treatment,
+                                     sep = "_")
+
+# Make it a factor (optional but usually helpful)
+merged_filt$mouse_treatment <- factor(merged_filt$mouse_treatment)
+
+# Quick sanity check
+table(merged_filt$mouse_treatment)
+
+# Basic spatial plot colored by mouse_treatment
+SpatialPlot(
+  merged_filt,
+  group.by = "mouse_treatment",
+  pt.size.factor = 1.6
+) + scale_fill_viridis_d(option = "plasma") +
+  ggtitle("Mouse ID per Visium Image")
+
+
+# ============================
+# QC markers (Control only) by annotated cell types
+# ============================
+
+suppressPackageStartupMessages({
+  library(Seurat)
+  library(dplyr)
+  library(tibble)
+  library(ggplot2)
+})
+
+# -------- Paths (edit if you like) --------
+out_dir  <- "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout/QC_markers_ctrl"
+dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+
+# -------- 0) Basic checks --------
+stopifnot(exists("merged_filt"))
+stopifnot("treatment" %in% colnames(merged_filt@meta.data))
+stopifnot("cell_type_detailed" %in% colnames(merged_filt@meta.data))
+
+# -------- 1) Subset to CONTROL cells --------
+# Handle different spellings just in case (ctrl / Ctrl / control / Control)
+ctrl_levels <- c("ctrl")
+ctrl <- subset(merged_filt, subset = tolower(treatment) %in% tolower(ctrl_levels))
+if (ncol(ctrl) == 0) stop("No control cells found. Check `merged_filt$treatment` values.")
+
+message("Control cells: ", ncol(ctrl))
+
+# Use your annotated cell types as identities
+Idents(ctrl) <- "cell_type_detailed"
+
+# Optional: drop very tiny groups that can cause DE hiccups
+# (comment out if you want to keep all)
+cell_counts <- table(ctrl$cell_type_detailed)
+keep_types  <- names(cell_counts)[cell_counts >= 20]  # threshold = 20 cells
+if (length(keep_types) < length(cell_counts)) {
+  ctrl <- subset(ctrl, subset = cell_type_detailed %in% keep_types)
+  Idents(ctrl) <- "cell_type_detailed"
+  message("Filtered to cell types with >=20 cells. Remaining types: ",
+          paste(levels(Idents(ctrl)), collapse=", "))
+}
+
+# -------- 2) FindAllMarkers (control only) --------
+# Use standard RNA assay (change to "SCT" if you’re using SCTransform)
+DefaultAssay(ctrl) <- DefaultAssay(ctrl)  # keep whatever your object uses (often "RNA" for Visium)
+
+ctrl_markers <- FindAllMarkers(
+  ctrl,
+  only.pos        = TRUE,   # report upregulated (marker) genes
+  min.pct         = 0.25,   # expressed in ≥25% of cells in the group
+  logfc.threshold = 0.25,   # ~1.2x fold-change
+  test.use        = "wilcox",
+  assay           = DefaultAssay(ctrl)
+)
+
+# Save full table
+out_csv <- file.path(out_dir, "ctrl_FindAllMarkers_by_celltype.csv")
+write.csv(ctrl_markers, out_csv, row.names = FALSE)
+message("Saved: ", out_csv)
+
+#DOTPLOT
+library(Seurat)
+library(ggplot2)
+library(cowplot)
+
+selected_genes <- c(
+  "Agrp", "Npy", "Sst",
+  "Pomc", "Cartpt", "Pcsk2",
+  "Itih3", "Agt", "Gja1",
+  "Cck", "Ptpn3", "Ntng1",
+  "Slc13a4", "Aldh1a2", "Islr",
+  "Cldn5", "Igfbp7", "Itm2a",
+  "Tmem212", "Ccdc153", "Unc5cl",
+  "Shank3", "Nsmf", "Prkcd",
+  "Nap1l5", "Hap1", "Ahi1",
+  "Pmch", "Qrfp", "Rcn1",
+  "Avp", "Oxt", "Gpx3",
+  "Csf1r", "C1qa", "Hexb",
+  "Gpr17", "Pdgfra", "Tnr",
+  "Mal", "Cldn11", "Mog",
+  "Hcrt", "C1ql3", "Scg2",
+  "Pvalb", "Six3", "Gad1"
+)
+
+cell_type_order <- c(
+  "AGRP+ Neurons (ARC)", "POMC+ Neurons (ARC)", "Astrocytes", "CCK+ Neurons",
+  "Choroid Plexus Epithelial", "Endothelial Cells", "Ependymal Cells", "GABAergic Neurons",
+  "Glutamatergic Neurons", "MCH Neurons (LHA)", "Magnocellular Neurons (PVN/SON)", "Microglia",
+  "Oligodendrocyte Precursors", "Oligodendrocytes", "Orexin/MCH Neurons (LHA)", "Parvalbumin+ Interneurons"
+)
+
+treatment_colors <- c("ctrl" = "#4575B4", "DHT" = "#D73027", "DHT+E2" = "#984EA3", "E2" = "#4DAF4A")
+celltype_colors <- c("#E41A1C", "#377EB8", "#4DAF4A", "#984EA3", "#FF7F00", "#FFFF33", "#A65628", "#F781BF",
+                     "#999999", "#66C2A5", "#FC8D62", "#8DA0CB", "#E78AC3", "#A6D854", "#FFD92F", "#E5C494")
+names(celltype_colors) <- cell_type_order
+
+merged_filt$celltype_treatment <- paste0(merged_filt$cell_type_detailed, "_", merged_filt$treatment)
+
+combined_order <- c()
+for (ct in cell_type_order) {
+  combined_order <- c(combined_order, paste0(ct, "_ctrl"), paste0(ct, "_DHT"), 
+                      paste0(ct, "_DHT+E2"), paste0(ct, "_E2"))
+}
+
+merged_filt$celltype_treatment <- factor(merged_filt$celltype_treatment, levels = rev(combined_order))
+
+# Create annotation dataframe (reversed to match dotplot)
+anno_df <- data.frame(
+  y = 1:64,
+  treatment = rep(c("E2", "DHT+E2", "DHT", "ctrl"), times = 16),
+  celltype = rep(rev(cell_type_order), each = 4)
+)
+
+# Treatment bar
+p_treat <- ggplot(anno_df, aes(x = 1, y = y, fill = treatment)) +
+  geom_tile() +
+  scale_fill_manual(values = treatment_colors) +
+  scale_y_continuous(limits = c(0.5, 64.5), expand = c(0, 0)) +
+  theme_void() +
+  theme(legend.position = "none", plot.margin = margin(0,0,0,0))
+
+# Cell type bar
+p_cell <- ggplot(anno_df, aes(x = 1, y = y, fill = celltype)) +
+  geom_tile() +
+  scale_fill_manual(values = celltype_colors) +
+  scale_y_continuous(limits = c(0.5, 64.5), expand = c(0, 0)) +
+  theme_void() +
+  theme(legend.position = "none", plot.margin = margin(0,0,0,0))
+
+# Main dotplot
+p_main <- DotPlot(merged_filt, 
+                  features = selected_genes, 
+                  group.by = "celltype_treatment",
+                  cols = c("lightgrey", "red"), 
+                  dot.scale = 6,
+                  cluster.idents = FALSE) + 
+  RotatedAxis() + 
+  theme(axis.text.x = element_text(size = 10, face = "italic"), 
+        axis.text.y = element_text(size = 7, face = "bold"),
+        legend.position = "right",
+        plot.margin = margin(5.5, 5.5, 5.5, 2)) + 
+  ggtitle("Top 3 Marker Genes per Cell Type Across Treatments") + 
+  xlab("") + ylab("")
+
+# Combine
+plot_grid(p_treat, p_cell, p_main, nrow = 1, rel_widths = c(0.05, 0.05, 1), align = "h", axis = "tb")
+
+
+# Create spaial plots for gene expression
+merged_filt <- qread(r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\objects\merged_filt_clustered.qs)")
+library(Seurat)
+library(ggplot2)
+
+# Main function to create gene overlay analysis
+create_gene_overlay_analysis <- function(
+    seurat_obj,
+    gene1,
+    gene2,
+    base_output_path,
+    samples_info = NULL
+) {
+  
+  # Create output directory based on gene names
+  output_dir <- file.path(base_output_path, paste0("Overlay_", gene1, "_", gene2))
+  dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
+  
+  cat("\n════════════════════════════════════════════════════════════════\n")
+  cat("Creating overlay analysis for:", gene1, "vs", gene2, "\n")
+  cat("Output directory:", output_dir, "\n")
+  cat("════════════════════════════════════════════════════════════════\n")
+  
+  # Default samples if not provided
+  if(is.null(samples_info)) {
+    samples_info <- data.frame(
+      mouse_id = c("979", "984", "986", "992"),
+      treatment = c("DHT", "DHT+E2", "ctrl", "E2"),
+      sample_id = c("sample_979_984", "sample_979_984", "sample_992_986", "sample_992_986"),
+      label = c("979_DHT", "984_DHT+E2", "986_ctrl", "992_E2"),
+      stringsAsFactors = FALSE
+    )
+  }
+  
+  # Helper function to calculate bin spacing
+  calc_bin_spacing <- function(df) {
+    set.seed(123)
+    n_sample <- min(500, nrow(df))
+    idx <- sample(1:nrow(df), n_sample)
+    dists <- sapply(idx, function(i) {
+      d <- sqrt((df$x - df$x[i])^2 + (df$y - df$y[i])^2)
+      sort(d)[2]
+    })
+    median(dists)
+  }
+  
+  # Function to create RGB color
+  create_rgb_overlay <- function(gene1_expr, gene2_expr) {
+    gene1_norm <- (gene1_expr - min(gene1_expr)) / (max(gene1_expr) - min(gene1_expr) + 1e-10)
+    gene2_norm <- (gene2_expr - min(gene2_expr)) / (max(gene2_expr) - min(gene2_expr) + 1e-10)
+    expression_level <- pmax(gene1_norm, gene2_norm)
+    
+    red_channel <- gene2_norm + (1 - expression_level)
+    green_channel <- gene1_norm + (1 - expression_level)
+    blue_channel <- 1 - expression_level
+    
+    colors <- rgb(red_channel, green_channel, blue_channel)
+    return(colors)
+  }
+  
+  # Storage for expression ranges
+  all_gene1_ranges <- list()
+  all_gene2_ranges <- list()
+  
+  # Process each sample
+  for(i in 1:nrow(samples_info)) {
+    
+    mouse <- samples_info$mouse_id[i]
+    samp_id <- samples_info$sample_id[i]
+    label <- samples_info$label[i]
+    
+    cat("\n════════════════════════════════════════════════════════════════\n")
+    cat("Processing:", label, "(mouse:", mouse, ", sample_id:", samp_id, ")\n")
+    cat("════════════════════════════════════════════════════════════════\n")
+    
+    # Get all coordinates for this sample_id
+    all_coords <- GetTissueCoordinates(seurat_obj, image = samp_id)
+    
+    # Get metadata for these coordinates
+    meta <- seurat_obj@meta.data[rownames(all_coords), ]
+    
+    # Filter to only spots from this specific mouse
+    keep_spots <- rownames(meta)[meta$mouse_id == mouse]
+    coords <- all_coords[keep_spots, ]
+    
+    cat("Total spots in sample_id:", nrow(all_coords), "\n")
+    cat("Filtered to", nrow(coords), "spots from mouse", mouse, "\n")
+    
+    coords$barcode <- rownames(coords)
+    
+    # Get expression data
+    gene_data <- FetchData(seurat_obj, vars = c(gene1, gene2), cells = rownames(coords))
+    gene_data$barcode <- rownames(gene_data)
+    
+    # Merge
+    sample_data <- merge(coords, gene_data, by = "barcode")
+    
+    cat("Final bins:", nrow(sample_data), "\n")
+    cat(gene1, "range:", round(min(sample_data[[gene1]]), 3), "to", 
+        round(max(sample_data[[gene1]]), 3), "\n")
+    cat(gene2, "range:", round(min(sample_data[[gene2]]), 3), "to", 
+        round(max(sample_data[[gene2]]), 3), "\n")
+    
+    # Store ranges
+    all_gene1_ranges[[label]] <- range(sample_data[[gene1]])
+    all_gene2_ranges[[label]] <- range(sample_data[[gene2]])
+    
+    # Calculate spacing
+    bin_spacing <- calc_bin_spacing(sample_data)
+    half_size <- bin_spacing * 0.52
+    
+    # Create colors
+    sample_data$color <- create_rgb_overlay(sample_data[[gene1]], sample_data[[gene2]])
+    
+    # Create polygons efficiently
+    cat("Creating polygons...\n")
+    x_coords <- sample_data$x
+    y_coords <- sample_data$y
+    
+    polygons <- data.frame(
+      x = rep(x_coords, each = 5) + rep(c(-half_size, half_size, half_size, -half_size, -half_size), nrow(sample_data)),
+      y = rep(y_coords, each = 5) + rep(c(-half_size, -half_size, half_size, half_size, -half_size), nrow(sample_data)),
+      id = rep(sample_data$barcode, each = 5),
+      color = rep(sample_data$color, each = 5)
+    )
+    
+    # Create plot
+    p <- ggplot(polygons, aes(x = x, y = y, group = id)) +
+      geom_polygon(aes(fill = color), color = "black", linewidth = 0.01) +
+      scale_fill_identity() +
+      coord_equal() +
+      labs(title = label) +
+      theme_void() +
+      theme(
+        plot.background = element_rect(fill = NA, color = NA),
+        panel.background = element_rect(fill = NA, color = NA),
+        plot.title = element_text(hjust = 0.5, face = "bold", size = 16),
+        plot.margin = margin(10, 10, 10, 10)
+      )
+    
+    # Save immediately
+    ggsave(file.path(output_dir, paste0(gene1, "_", gene2, "_Overlay_", label, ".pdf")), 
+           plot = p, width = 14, height = 12, bg = "transparent")
+    ggsave(file.path(output_dir, paste0(gene1, "_", gene2, "_Overlay_", label, ".png")), 
+           plot = p, width = 14, height = 12, dpi = 900, bg = "transparent")
+    
+    cat("✓ Plot saved for", label, "\n")
+    
+    # Clear memory
+    rm(p, polygons, sample_data, gene_data, coords, all_coords, meta)
+    gc(verbose = FALSE)
+  }
+  
+  # Calculate global expression ranges
+  global_gene1_range <- range(unlist(all_gene1_ranges))
+  global_gene2_range <- range(unlist(all_gene2_ranges))
+  
+  cat("\n════════════════════════════════════════════════════════════════\n")
+  cat("Creating scales...\n")
+  cat("Global expression ranges:\n")
+  cat(gene1, ":", round(global_gene1_range[1], 3), "to", round(global_gene1_range[2], 3), "\n")
+  cat(gene2, ":", round(global_gene2_range[1], 3), "to", round(global_gene2_range[2], 3), "\n")
+  
+  # Create quantitative color legend
+  n_steps <- 50
+  gene1_norm <- seq(0, 1, length.out = n_steps)
+  gene2_norm <- seq(0, 1, length.out = n_steps)
+  
+  legend_data <- expand.grid(gene1_n = gene1_norm, gene2_n = gene2_norm)
+  expression_level <- pmax(legend_data$gene1_n, legend_data$gene2_n)
+  legend_data$color <- rgb(
+    legend_data$gene2_n + (1 - expression_level),
+    legend_data$gene1_n + (1 - expression_level),
+    1 - expression_level
+  )
+  
+  legend_data$gene1_expr <- legend_data$gene1_n * diff(global_gene1_range) + global_gene1_range[1]
+  legend_data$gene2_expr <- legend_data$gene2_n * diff(global_gene2_range) + global_gene2_range[1]
+  
+  p_legend <- ggplot(legend_data, aes(x = gene2_expr, y = gene1_expr)) +
+    geom_tile(aes(fill = color)) +
+    scale_fill_identity() +
+    scale_x_continuous(
+      breaks = seq(global_gene2_range[1], global_gene2_range[2], length.out = 5),
+      labels = round(seq(global_gene2_range[1], global_gene2_range[2], length.out = 5), 2)
+    ) +
+    scale_y_continuous(
+      breaks = seq(global_gene1_range[1], global_gene1_range[2], length.out = 5),
+      labels = round(seq(global_gene1_range[1], global_gene1_range[2], length.out = 5), 2)
+    ) +
+    labs(
+      x = paste(gene2, "expression (log-normalized)"),
+      y = paste(gene1, "expression (log-normalized)"),
+      title = "Quantitative Expression Scale"
+    ) +
+    theme_minimal() +
+    theme(
+      plot.title = element_text(hjust = 0.5, face = "bold", size = 16),
+      axis.title = element_text(size = 13, face = "bold"),
+      axis.text = element_text(size = 11),
+      panel.grid.minor = element_blank(),
+      panel.border = element_rect(color = "black", fill = NA, linewidth = 1.5),
+      plot.background = element_rect(fill = "white", color = NA),
+      plot.margin = margin(15, 15, 15, 15)
+    ) +
+    annotate("text", x = global_gene2_range[1] + 0.05 * diff(global_gene2_range), 
+             y = global_gene1_range[2] - 0.05 * diff(global_gene1_range), 
+             label = paste(gene1, "only"), color = "black", hjust = 0, 
+             fontface = "bold", size = 4.5) +
+    annotate("text", x = global_gene2_range[2] - 0.05 * diff(global_gene2_range), 
+             y = global_gene1_range[1] + 0.05 * diff(global_gene1_range), 
+             label = paste(gene2, "only"), color = "white", hjust = 1, 
+             fontface = "bold", size = 4.5) +
+    annotate("text", x = global_gene2_range[2] - 0.05 * diff(global_gene2_range), 
+             y = global_gene1_range[2] - 0.05 * diff(global_gene1_range), 
+             label = "Co-expression", color = "black", hjust = 1, 
+             fontface = "bold", size = 4.5) +
+    annotate("text", x = global_gene2_range[1] + 0.05 * diff(global_gene2_range), 
+             y = global_gene1_range[1] + 0.05 * diff(global_gene1_range), 
+             label = "No expression", color = "black", hjust = 0, 
+             fontface = "bold", size = 4.5) +
+    coord_equal()
+  
+  ggsave(file.path(output_dir, paste0(gene1, "_", gene2, "_QuantitativeScale.pdf")), 
+         plot = p_legend, width = 7, height = 7, bg = "white")
+  ggsave(file.path(output_dir, paste0(gene1, "_", gene2, "_QuantitativeScale.png")), 
+         plot = p_legend, width = 7, height = 7, dpi = 300, bg = "white")
+  
+  # Gene 1 scale bar
+  gene1_vals <- seq(global_gene1_range[1], global_gene1_range[2], length.out = 100)
+  gene1_norm <- (gene1_vals - global_gene1_range[1]) / diff(global_gene1_range)
+  
+  df1 <- data.frame(
+    x = 1:100,
+    y = 1,
+    color = rgb(1 - gene1_norm, 1, 1 - gene1_norm)
+  )
+  
+  p1 <- ggplot(df1, aes(x = x, y = y, fill = color)) +
+    geom_tile() +
+    scale_fill_identity() +
+    scale_x_continuous(
+      breaks = c(1, 25, 50, 75, 100),
+      labels = round(gene1_vals[c(1, 25, 50, 75, 100)], 2)
+    ) +
+    labs(title = paste(gene1, "Expression Scale"),
+         x = "Log-normalized expression") +
+    theme_minimal() +
+    theme(
+      axis.title.y = element_blank(),
+      axis.text.y = element_blank(),
+      axis.ticks.y = element_blank(),
+      panel.grid = element_blank(),
+      plot.title = element_text(hjust = 0.5, face = "bold", size = 14),
+      axis.title.x = element_text(size = 12, face = "bold"),
+      axis.text.x = element_text(size = 10),
+      plot.background = element_rect(fill = "white", color = "black", linewidth = 1),
+      plot.margin = margin(10, 10, 10, 10)
+    )
+  
+  ggsave(file.path(output_dir, paste0(gene1, "_ScaleBar.pdf")), 
+         plot = p1, width = 8, height = 2, bg = "white")
+  ggsave(file.path(output_dir, paste0(gene1, "_ScaleBar.png")), 
+         plot = p1, width = 8, height = 2, dpi = 300, bg = "white")
+  
+  # Gene 2 scale bar
+  gene2_vals <- seq(global_gene2_range[1], global_gene2_range[2], length.out = 100)
+  gene2_norm <- (gene2_vals - global_gene2_range[1]) / diff(global_gene2_range)
+  
+  df2 <- data.frame(
+    x = 1:100,
+    y = 1,
+    color = rgb(1, 1 - gene2_norm, 1 - gene2_norm)
+  )
+  
+  p2 <- ggplot(df2, aes(x = x, y = y, fill = color)) +
+    geom_tile() +
+    scale_fill_identity() +
+    scale_x_continuous(
+      breaks = c(1, 25, 50, 75, 100),
+      labels = round(gene2_vals[c(1, 25, 50, 75, 100)], 2)
+    ) +
+    labs(title = paste(gene2, "Expression Scale"),
+         x = "Log-normalized expression") +
+    theme_minimal() +
+    theme(
+      axis.title.y = element_blank(),
+      axis.text.y = element_blank(),
+      axis.ticks.y = element_blank(),
+      panel.grid = element_blank(),
+      plot.title = element_text(hjust = 0.5, face = "bold", size = 14),
+      axis.title.x = element_text(size = 12, face = "bold"),
+      axis.text.x = element_text(size = 10),
+      plot.background = element_rect(fill = "white", color = "black", linewidth = 1),
+      plot.margin = margin(10, 10, 10, 10)
+    )
+  
+  ggsave(file.path(output_dir, paste0(gene2, "_ScaleBar.pdf")), 
+         plot = p2, width = 8, height = 2, bg = "white")
+  ggsave(file.path(output_dir, paste0(gene2, "_ScaleBar.png")), 
+         plot = p2, width = 8, height = 2, dpi = 300, bg = "white")
+  
+  cat("\n════════════════════════════════════════════════════════════════\n")
+  cat("✓ ALL DONE! Files saved to:\n")
+  cat("  ", output_dir, "\n")
+  cat("════════════════════════════════════════════════════════════════\n\n")
+  
+  return(output_dir)
+}
+
+# ═══════════════════════════════════════════════════════════════════
+# EXAMPLE USAGE
+# ═══════════════════════════════════════════════════════════════════
+
+create_gene_overlay_analysis(
+  seurat_obj = merged_filt,
+  gene1 = "Pomc",
+  gene2 = "Agrp",
+  base_output_path = "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout"
+)
+
+create_gene_overlay_analysis(
+  seurat_obj = merged_filt,
+  gene1 = "Esr1",
+  gene2 = "Ar",
+  base_output_path = "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout"
+)
+
+# Check metadata
+# Show me your metadata structure
+head(merged_filt@meta.data, 20)
+
+# Get unique combinations of mouse_id and treatment
+unique_combinations <- merged_filt@meta.data %>%
+  select(mouse_id, sample_id, any_of(c("treatment", "condition", "group"))) %>%
+  distinct() %>%
+  arrange(mouse_id)
+
+print(unique_combinations)
+
+# Check how many mice per treatment
+table(merged_filt@meta.data$treatment)  # or whatever your treatment column is called
+
+
+#' Create Expression Distribution Analysis by Treatment Group
+#' 
+#' This function analyzes the distribution of two genes across treatment groups,
+#' pooling biological replicates. It calculates percentages of spots that express:
+#' - gene1 only
+#' - gene2 only  
+#' - both genes (co-expressing)
+#' - neither gene
+#'
+#' @param seurat_obj Seurat object containing spatial transcriptomics data
+#' @param gene1 First gene name (character string)
+#' @param gene2 Second gene name (character string)
+#' @param base_output_path Directory path where output files will be saved
+#' @param threshold Expression threshold for defining positive expression (default = 0)
+#' @return List containing data frame, plots, and spot counts
+#' @examples
+#' results <- create_expression_distribution_by_group(
+#'   seurat_obj = merged_filt,
+#'   gene1 = "Ar",
+#'   gene2 = "Esr1",
+#'   base_output_path = "path/to/output",
+#'   threshold = 0
+#' )
+
+create_expression_distribution_by_group <- function(
+    seurat_obj,
+    gene1,           
+    gene2,           
+    base_output_path,
+    threshold = 0,
+    clusters = NULL
+) {
+  
+  # Load required packages
+  require(dplyr)
+  require(tidyr)
+  require(ggplot2)
+  require(ggpubr)
+  require(rstatix)
+  
+  # Check if clusters exist
+  if(!is.null(clusters)) {
+    available_clusters <- unique(seurat_obj@meta.data$cell_type_detailed)
+    missing_clusters <- setdiff(clusters, available_clusters)
+    
+    if(length(missing_clusters) > 0) {
+      cat("\n⚠ WARNING: The following clusters were not found:\n")
+      cat(paste(missing_clusters, collapse = "\n"), "\n\n")
+      cat("Available clusters in your data:\n")
+      cat(paste(sort(available_clusters), collapse = "\n"), "\n\n")
+      stop("Please check cluster names and try again.")
+    }
+    
+    cat("\n✓ Found all specified clusters in data\n")
+  }
+  
+  # Create output directory
+  output_dir <- file.path(base_output_path, paste0("Distribution_by_Treatment_", gene1, "_", gene2))
+  if(!is.null(clusters)) {
+    cluster_suffix <- paste(gsub("[^[:alnum:]]", "_", clusters), collapse = "_")
+    output_dir <- paste0(output_dir, "_", cluster_suffix)
+  }
+  dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
+  
+  # Define sample metadata
+  samples_info <- data.frame(
+    mouse_id = c("979", "TL", "984", "982", "986", "987", "992", "993"),
+    treatment = c("DHT", "DHT", "DHT+E2", "DHT+E2", "ctrl", "ctrl", "E2", "E2"),
+    sample_id = c("sample_979_984", "sample_TL_982", "sample_979_984", "sample_TL_982",
+                  "sample_992_986", "sample_993_987", "sample_992_986", "sample_993_987"),
+    stringsAsFactors = FALSE
+  )
+  
+  cat("\n════════════════════════════════════════════════════════════════\n")
+  cat("Analyzing:", gene1, "vs", gene2, "\n")
+  if(!is.null(clusters)) {
+    cat("Filtering to clusters:", paste(clusters, collapse = ", "), "\n")
+  }
+  cat("Grouping mice by treatment:\n")
+  print(samples_info %>% select(treatment, mouse_id, sample_id) %>% arrange(treatment))
+  cat("════════════════════════════════════════════════════════════════\n\n")
+  
+  all_group_results <- list()
+  all_mouse_results <- list()
+  treatment_groups <- c("ctrl", "DHT", "E2", "DHT+E2")
+  
+  # Process each treatment group
+  for(treatment in treatment_groups) {
+    
+    cat("\n════════════════════════════════════════════════════════════════\n")
+    cat("Processing treatment group:", treatment, "\n")
+    cat("════════════════════════════════════════════════════════════════\n")
+    
+    mice_in_group <- samples_info %>% filter(treatment == !!treatment)
+    cat("Mice in this group:", paste(mice_in_group$mouse_id, collapse = ", "), "\n")
+    
+    combined_spots <- data.frame()
+    
+    # Loop through each mouse
+    for(i in 1:nrow(mice_in_group)) {
+      mouse <- mice_in_group$mouse_id[i]
+      samp_id <- mice_in_group$sample_id[i]
+      
+      cat("  Collecting spots from mouse:", mouse, "(sample_id:", samp_id, ")\n")
+      
+      all_coords <- GetTissueCoordinates(seurat_obj, image = samp_id)
+      meta <- seurat_obj@meta.data[rownames(all_coords), ]
+      keep_spots <- rownames(meta)[meta$mouse_id == mouse]
+      
+      # Filter by cluster if specified
+      if(!is.null(clusters)) {
+        keep_spots <- keep_spots[meta[keep_spots, "cell_type_detailed"] %in% clusters]
+      }
+      
+      coords <- all_coords[keep_spots, ]
+      barcodes <- rownames(coords)
+      
+      if(length(barcodes) > 0) {
+        gene_data <- FetchData(seurat_obj, vars = c(gene1, gene2), cells = barcodes)
+        gene_data <- as.data.frame(gene_data)
+        colnames(gene_data) <- c(gene1, gene2)
+        
+        cat("    Spots collected:", nrow(gene_data), "\n")
+        
+        # Calculate percentages for THIS MOUSE (based on ALL cells in cluster)
+        total_cells_mouse <- nrow(gene_data)
+        gene1_pos <- gene_data[[gene1]] > threshold
+        gene2_pos <- gene_data[[gene2]] > threshold
+        expressing <- gene1_pos | gene2_pos
+        
+        gene_data_expr <- gene_data[expressing, ]
+        gene1_pos_expr <- gene1_pos[expressing]
+        gene2_pos_expr <- gene2_pos[expressing]
+        
+        categories_mouse <- character(nrow(gene_data_expr))
+        categories_mouse[gene1_pos_expr & gene2_pos_expr] <- paste0(gene1, "/", gene2, " co-expressing")
+        categories_mouse[gene1_pos_expr & !gene2_pos_expr] <- paste0(gene1, " only")
+        categories_mouse[!gene1_pos_expr & gene2_pos_expr] <- paste0(gene2, " only")
+        
+        category_counts_mouse <- table(categories_mouse)
+        
+        # NEW: Calculate percentages based on TOTAL cells (including non-expressing)
+        mouse_summary <- data.frame(
+          category = names(category_counts_mouse),
+          n = as.numeric(category_counts_mouse),
+          percentage_of_expressing = as.numeric(category_counts_mouse) / sum(category_counts_mouse) * 100,
+          percentage_of_total = as.numeric(category_counts_mouse) / total_cells_mouse * 100,  # NEW!
+          mouse_id = mouse,
+          treatment = treatment,
+          total_cells = total_cells_mouse,
+          expressing_cells = sum(category_counts_mouse),
+          stringsAsFactors = FALSE
+        )
+        
+        all_mouse_results[[paste(treatment, mouse, sep = "_")]] <- mouse_summary
+        
+        combined_spots <- rbind(combined_spots, gene_data)
+      } else {
+        cat("    Spots collected: 0\n")
+      }
+    }
+    
+    cat("\n  Total spots in", treatment, "group:", nrow(combined_spots), "\n")
+    
+    if(nrow(combined_spots) == 0) {
+      cat("  WARNING: No spots found in this treatment group!\n")
+      next
+    }
+    
+    # Classify spots for pooled summary
+    total_cells <- nrow(combined_spots)  # NEW: Track total cells
+    gene1_positive <- combined_spots[[gene1]] > threshold
+    gene2_positive <- combined_spots[[gene2]] > threshold
+    expressing_spots <- gene1_positive | gene2_positive
+    combined_spots_filtered <- combined_spots[expressing_spots, ]
+    gene1_positive <- gene1_positive[expressing_spots]
+    gene2_positive <- gene2_positive[expressing_spots]
+    
+    cat("  Spots expressing at least one gene:", nrow(combined_spots_filtered), "\n")
+    cat("  Spots expressing neither gene:", total_cells - nrow(combined_spots_filtered), "\n")
+    
+    if(nrow(combined_spots_filtered) == 0) {
+      cat("  WARNING: No expressing spots found in this treatment group!\n")
+      next
+    }
+    
+    categories <- character(nrow(combined_spots_filtered))
+    categories[gene1_positive & gene2_positive] <- paste0(gene1, "/", gene2, " co-expressing")
+    categories[gene1_positive & !gene2_positive] <- paste0(gene1, " only")
+    categories[!gene1_positive & gene2_positive] <- paste0(gene2, " only")
+    
+    category_counts <- table(categories)
+    
+    summary_df <- data.frame(
+      category = names(category_counts),
+      n = as.numeric(category_counts),
+      stringsAsFactors = FALSE
+    )
+    
+    # NEW: Two different percentage calculations
+    summary_df$percentage_of_expressing <- round(summary_df$n / sum(summary_df$n) * 100, 2)
+    summary_df$percentage_of_total <- round(summary_df$n / total_cells * 100, 2)  # Based on ALL cells!
+    summary_df$total_cells <- total_cells
+    summary_df$expressing_cells <- sum(summary_df$n)
+    summary_df$treatment <- treatment
+    summary_df$n_mice <- nrow(mice_in_group)
+    
+    all_group_results[[treatment]] <- summary_df
+    
+    cat("\n  Expression distribution in", treatment, "group:\n")
+    for(j in 1:nrow(summary_df)) {
+      cat("    ", summary_df$category[j], ":", summary_df$n[j], 
+          "spots (", summary_df$percentage_of_total[j], "% of total,",
+          summary_df$percentage_of_expressing[j], "% of expressing)\n")
+    }
+  }
+  
+  # Check if any results
+  if(length(all_group_results) == 0) {
+    stop("\n\n✗ ERROR: No expressing spots found in ANY treatment group!")
+  }
+  
+  # Combine results
+  combined_data <- do.call(rbind, all_group_results)
+  rownames(combined_data) <- NULL
+  combined_data$treatment <- factor(combined_data$treatment, 
+                                    levels = c("ctrl", "DHT", "E2", "DHT+E2"))
+  
+  # Calculate SEM from individual mouse data (using percentage_of_total)
+  all_mouse_data <- do.call(rbind, all_mouse_results)
+  
+  sem_data <- all_mouse_data %>%
+    group_by(treatment, category) %>%
+    summarise(
+      mean_pct_expressing = mean(percentage_of_expressing),
+      mean_pct_total = mean(percentage_of_total),
+      sem_expressing = sd(percentage_of_expressing) / sqrt(n()),
+      sem_total = sd(percentage_of_total) / sqrt(n()),
+      n_mice = n(),
+      .groups = "drop"
+    )
+  
+  # Merge SEM with combined data
+  combined_data <- combined_data %>%
+    left_join(sem_data, by = c("treatment", "category"))
+  
+  # Save summary table
+  write.csv(combined_data, 
+            file.path(output_dir, paste0(gene1, "_", gene2, "_distribution_by_treatment.csv")), 
+            row.names = FALSE)
+  
+  cat("\n════════════════════════════════════════════════════════════════\n")
+  cat("Performing statistical tests...\n")
+  cat("════════════════════════════════════════════════════════════════\n")
+  
+  # Statistical tests
+  wide_data <- combined_data %>%
+    select(category, treatment, n) %>%
+    pivot_wider(names_from = treatment, values_from = n, values_fill = 0)
+  
+  contingency_table <- as.matrix(wide_data[, -1])
+  rownames(contingency_table) <- wide_data$category
+  chi_test <- chisq.test(contingency_table)
+  
+  cat("\nOverall Chi-square test:\n")
+  cat("  Chi-squared =", round(chi_test$statistic, 4), "\n")
+  cat("  df =", chi_test$parameter, "\n")
+  cat("  p-value =", format.pval(chi_test$p.value, digits = 4), "\n")
+  
+  # Pairwise comparisons
+  stat_results <- data.frame()
+  categories_list <- unique(combined_data$category)
+  
+  for(cat in categories_list) {
+    cat_data <- combined_data %>% filter(category == cat)
+    
+    treatments <- c("ctrl", "DHT", "E2", "DHT+E2")
+    treatments <- treatments[treatments %in% unique(combined_data$treatment)]
+    
+    if(length(treatments) < 2) next
+    
+    for(i in 1:(length(treatments)-1)) {
+      for(j in (i+1):length(treatments)) {
+        t1 <- treatments[i]
+        t2 <- treatments[j]
+        
+        n1 <- cat_data$n[cat_data$treatment == t1]
+        n2 <- cat_data$n[cat_data$treatment == t2]
+        total1 <- cat_data$total_cells[cat_data$treatment == t1]
+        total2 <- cat_data$total_cells[cat_data$treatment == t2]
+        
+        if(length(n1) > 0 && length(n2) > 0 && length(total1) > 0 && length(total2) > 0) {
+          fisher_mat <- matrix(c(n1, total1 - n1, n2, total2 - n2), nrow = 2)
+          fisher_result <- fisher.test(fisher_mat)
+          
+          stat_results <- rbind(stat_results, data.frame(
+            category = cat,
+            group1 = t1,
+            group2 = t2,
+            p.value = fisher_result$p.value,
+            p.signif = case_when(
+              fisher_result$p.value > 0.05 ~ "ns",
+              fisher_result$p.value <= 0.001 ~ "***",
+              fisher_result$p.value <= 0.01 ~ "**",
+              fisher_result$p.value <= 0.05 ~ "*"
+            ),
+            stringsAsFactors = FALSE
+          ))
+        }
+      }
+    }
+  }
+  
+  if(nrow(stat_results) > 0) {
+    stat_results$p.adj <- p.adjust(stat_results$p.value, method = "BH")
+    stat_results$p.adj.signif <- case_when(
+      stat_results$p.adj > 0.05 ~ "ns",
+      stat_results$p.adj <= 0.001 ~ "***",
+      stat_results$p.adj <= 0.01 ~ "**",
+      stat_results$p.adj <= 0.05 ~ "*"
+    )
+    
+    write.csv(stat_results, 
+              file.path(output_dir, paste0(gene1, "_", gene2, "_statistical_tests.csv")), 
+              row.names = FALSE)
+    
+    cat("\nPairwise comparisons saved\n")
+  }
+  
+  cat("\n════════════════════════════════════════════════════════════════\n")
+  cat("Creating plots...\n")
+  cat("════════════════════════════════════════════════════════════════\n")
+  
+  # Create color palette
+  color_values <- c("#66C2A5", "#FC8D62", "#8DA0CB")
+  names(color_values) <- c(
+    paste0(gene1, " only"),
+    paste0(gene2, " only"),
+    paste0(gene1, "/", gene2, " co-expressing")
+  )
+  
+  # ══════════════════════════════════════════════════════════════════════
+  # STACKED BAR PLOT - Keep proportions but show actual percentages
+  # ══════════════════════════════════════════════════════════════════════
+  
+  p1 <- ggplot(combined_data, aes(x = treatment, y = percentage_of_expressing, fill = category)) +
+    geom_bar(stat = "identity", color = "black", linewidth = 0.4) +
+    # NEW: Show percentage_of_total in labels instead of percentage_of_expressing
+    geom_text(aes(label = paste0(percentage_of_total, "%")), 
+              position = position_stack(vjust = 0.5), 
+              size = 3.5, fontface = "bold", color = "black") +
+    scale_fill_manual(values = color_values) +
+    scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
+    labs(
+      title = paste("Distribution of", gene1, "and", gene2, "Expression by Treatment"),
+      subtitle = paste0("Pooled biological replicates (n=2 per group) | Threshold: ", threshold,
+                        "\nPercentages show % of ALL cells in cluster (not just expressing cells)",
+                        "\nOverall X² = ", round(chi_test$statistic, 2), ", p = ", 
+                        format.pval(chi_test$p.value, digits = 3)),
+      x = "Treatment Group", 
+      y = "Percentage of Expressing Spots (%)",
+      fill = "Expression Category"
+    ) +
+    theme_minimal() +
+    theme(
+      axis.text.x = element_text(size = 12, face = "bold"),
+      axis.text.y = element_text(size = 11),
+      axis.title = element_text(size = 14, face = "bold"),
+      plot.title = element_text(hjust = 0.5, face = "bold", size = 16),
+      plot.subtitle = element_text(hjust = 0.5, size = 9, color = "gray40"),
+      legend.title = element_text(size = 12, face = "bold"),
+      legend.text = element_text(size = 11),
+      legend.position = "right",
+      panel.grid.major.x = element_blank(),
+      panel.border = element_rect(color = "black", fill = NA, linewidth = 1)
+    )
+  
+  ggsave(file.path(output_dir, paste0(gene1, "_", gene2, "_treatment_stacked_barplot.pdf")), 
+         plot = p1, width = 10, height = 8, bg = "white")
+  ggsave(file.path(output_dir, paste0(gene1, "_", gene2, "_treatment_stacked_barplot.png")), 
+         plot = p1, width = 10, height = 8, dpi = 300, bg = "white")
+  
+  # ══════════════════════════════════════════════════════════════════════
+  # GROUPED BAR PLOT - Use percentage_of_total with SEM
+  # ══════════════════════════════════════════════════════════════════════
+  
+  treatment_levels <- levels(combined_data$treatment)
+  dodge_width <- 0.9
+  
+  # Prepare data with SEM based on percentage_of_total
+  plot_data <- combined_data
+  plot_data$sem_total[is.na(plot_data$sem_total)] <- 0
+  
+  # Create base plot with error bars
+  p2 <- ggplot(plot_data, aes(x = category, y = percentage_of_total, fill = treatment)) +
+    geom_bar(stat = "identity", position = position_dodge(width = dodge_width), 
+             color = "black", linewidth = 0.3) +
+    # Add error bars (SEM based on percentage of total)
+    geom_errorbar(aes(ymin = percentage_of_total - sem_total, 
+                      ymax = percentage_of_total + sem_total),
+                  position = position_dodge(width = dodge_width),
+                  width = 0.2, linewidth = 0.5) +
+    geom_text(aes(label = paste0(round(percentage_of_total, 1), "%")), 
+              position = position_dodge(width = dodge_width), 
+              vjust = -0.8, size = 3, fontface = "bold") +
+    scale_y_continuous(expand = expansion(mult = c(0, 0.25))) +
+    scale_fill_brewer(palette = "Set2") +
+    labs(
+      title = paste("Comparison of", gene1, "and", gene2, "Expression Across Treatments"),
+      subtitle = "Mean ± SEM from n=2 biological replicates | Percentages are % of ALL cells in cluster\n* p<0.05, ** p<0.01, *** p<0.001 (FDR)",
+      x = "Expression Category", 
+      y = "Percentage of Total Cells in Cluster (%)",
+      fill = "Treatment"
+    ) +
+    theme_minimal() +
+    theme(
+      axis.text.x = element_text(angle = 30, hjust = 1, size = 11, face = "bold"),
+      axis.text.y = element_text(size = 11),
+      axis.title = element_text(size = 13, face = "bold"),
+      plot.title = element_text(hjust = 0.5, face = "bold", size = 14),
+      plot.subtitle = element_text(hjust = 0.5, size = 9, color = "gray40"),
+      legend.title = element_text(size = 12, face = "bold"),
+      legend.text = element_text(size = 10),
+      panel.grid.major.x = element_blank(),
+      panel.border = element_rect(color = "black", fill = NA, linewidth = 1)
+    )
+  
+  # Add significance brackets
+  if(nrow(stat_results) > 0) {
+    stat_sig <- stat_results %>% filter(p.adj.signif != "ns")
+    
+    if(nrow(stat_sig) > 0) {
+      max_y <- max(plot_data$percentage_of_total + plot_data$sem_total, na.rm = TRUE)
+      y_start <- max_y + 2
+      y_step <- 5
+      
+      stat_plot <- stat_sig
+      stat_plot$y.position <- y_start + (seq_len(nrow(stat_plot)) - 1) * y_step
+      
+      p2 <- p2 + stat_pvalue_manual(
+        stat_plot,
+        x = "category",
+        label = "p.adj.signif",
+        y.position = "y.position",
+        xmin = "group1",
+        xmax = "group2",
+        tip.length = 0.02,
+        bracket.size = 0.5,
+        size = 4,
+        vjust = 0.3
+      )
+    }
+  }
+  
+  ggsave(file.path(output_dir, paste0(gene1, "_", gene2, "_treatment_grouped_barplot.pdf")), 
+         plot = p2, width = 12, height = 8, bg = "white")
+  ggsave(file.path(output_dir, paste0(gene1, "_", gene2, "_treatment_grouped_barplot.png")), 
+         plot = p2, width = 12, height = 8, dpi = 300, bg = "white")
+  
+  # Spot count summary
+  count_summary <- data.frame(
+    treatment = treatment_levels,
+    total_cells = sapply(treatment_levels, function(t) {
+      val <- combined_data$total_cells[combined_data$treatment == t][1]
+      ifelse(is.na(val), 0, val)
+    }),
+    expressing_cells = sapply(treatment_levels, function(t) {
+      val <- combined_data$expressing_cells[combined_data$treatment == t][1]
+      ifelse(is.na(val), 0, val)
+    }),
+    non_expressing_cells = sapply(treatment_levels, function(t) {
+      total <- combined_data$total_cells[combined_data$treatment == t][1]
+      expr <- combined_data$expressing_cells[combined_data$treatment == t][1]
+      ifelse(is.na(total) || is.na(expr), 0, total - expr)
+    }),
+    n_mice = sapply(treatment_levels, function(t) {
+      val <- combined_data$n_mice[combined_data$treatment == t][1]
+      ifelse(is.na(val), 0, val)
+    })
+  )
+  
+  write.csv(count_summary, 
+            file.path(output_dir, paste0(gene1, "_", gene2, "_spot_counts_by_treatment.csv")), 
+            row.names = FALSE)
+  
+  # Save individual mouse data
+  write.csv(all_mouse_data,
+            file.path(output_dir, paste0(gene1, "_", gene2, "_individual_mouse_data.csv")),
+            row.names = FALSE)
+  
+  cat("\n✓ Treatment group analysis complete! Files saved to:", output_dir, "\n\n")
+  
+  return(list(
+    data = combined_data,
+    mouse_data = all_mouse_data,
+    stacked_plot = p1,
+    grouped_plot = p2,
+    spot_counts = count_summary,
+    statistical_tests = if(exists("stat_results") && nrow(stat_results) > 0) stat_results else NULL,
+    chi_square_test = chi_test
+  ))
+}
+
+# See ALL available cluster names
+unique(merged_filt@meta.data$cell_type_detailed)
+
+# Or sort them alphabetically
+sort(unique(merged_filt@meta.data$cell_type_detailed))
+
+# Check if ARC neurons exist with any variation of the name
+grep("ARC", unique(merged_filt@meta.data$cell_type_detailed), value = TRUE)
+grep("Pomc", unique(merged_filt@meta.data$cell_type_detailed), value = TRUE)
+grep("Agrp", unique(merged_filt@meta.data$cell_type_detailed), value = TRUE)
+
+
+# Analyze Pomc/Agrp ONLY in ARC neurons
+results_ARC <- create_expression_distribution_by_group(
+  seurat_obj = merged_filt,
+  gene1 = "Pomc",
+  gene2 = "Agrp",
+  base_output_path = "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout",
+  threshold = 0,
+  clusters = c("POMC+ Neurons (ARC)", "AGRP+ Neurons (ARC)")
+)
+
+# Analyze Pomc/Agrp ONLY in ARC neurons
+results_ARC <- create_expression_distribution_by_group(
+  seurat_obj = merged_filt,
+  gene1 = "Ar",
+  gene2 = "Esr1",
+  base_output_path = "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout",
+  threshold = 0,
+  clusters = c("POMC+ Neurons (ARC)", "AGRP+ Neurons (ARC)")
+)
+
+# View statistical results
+print(results_ARC$statistical_tests)
+print(results_ARC$chi_square_test)
+
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# CELL-TYPE-SPECIFIC PAIRWISE DGE & ORA ANALYSIS
+# ══════════════════════════════════════════════════════════════════════════════
+# 
+# Loops through EACH cell type, then performs all pairwise treatment comparisons
+# within that cell type
+#
+# Structure:
+#   For each cell type:
+#     For each treatment comparison:
+#       - Run DGE
+#       - Run ORA
+#       - Save results
+#       - Clear memory
+#
+# This approach:
+#   ✓ Much more biologically meaningful
+#   ✓ Prevents memory errors (small subsets)
+#   ✓ Organized output by cell type
+#   ✓ Reproducible downsampling if still needed
+#
+# ══════════════════════════════════════════════════════════════════════════════
+# Load file
+merged_filt <- qread(r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\objects\merged_filt_clustered.qs)")
+
+# ══════════════════════════════════════════════════════════════════════════════
+# CELL-TYPE-SPECIFIC PAIRWISE DGE & ORA ANALYSIS (FIXED VERSION)
+# ══════════════════════════════════════════════════════════════════════════════
+# 
+# Loops through EACH cell type, then performs all pairwise treatment comparisons
+# within that cell type
+#
+# Structure:
+#   For each cell type:
+#     For each treatment comparison:
+#       - Run DGE
+#       - Run ORA
+#       - Save results
+#       - Clear memory
+#
+# This approach:
+#   ✓ Much more biologically meaningful
+#   ✓ Prevents memory errors (small subsets)
+#   ✓ Organized output by cell type
+#   ✓ Reproducible downsampling if still needed
+#
+# ══════════════════════════════════════════════════════════════════════════════
+
+# ══════════════════════════════════════════════════════════════════════════════
+# CELL-TYPE-SPECIFIC PAIRWISE DGE & ORA ANALYSIS (TREATMENT vs CTRL ONLY)
+# ══════════════════════════════════════════════════════════════════════════════
+
+run_celltype_pairwise_dge_ora <- function(
+    seurat_obj,
+    output_base_dir,
+    cluster_column = "cell_type_detailed",  # Column containing cell type annotations
+    cell_types = NULL,                      # Vector of cell types to analyze (NULL = all)
+    min_cells = 10,                         # Minimum cells per group per cell type
+    min_pct = 0.1,                          # Min fraction expressing gene
+    logfc_threshold = 0.137504,             # Min log2FC (~10% change)
+    pval_threshold_dge = 0.01,              # p-value for saving DGE
+    pval_threshold_ora = 0.05,              # p-value for ORA gene selection
+    use_adjusted_pval = TRUE,               # Use FDR (TRUE) or raw p-val (FALSE)
+    organism = "mmusculus",                 # "mmusculus" or "hsapiens"
+    test_use = "wilcox",                    # Statistical test
+    max_cells_per_group = 10000,            # Downsample if more (per cell type)
+    random_seed = 12345                     # For reproducibility
+) {
+  
+  require(Seurat)
+  require(dplyr)
+  require(gprofiler2)
+  
+  cat("\n════════════════════════════════════════════════════════════════\n")
+  cat("CELL-TYPE-SPECIFIC PAIRWISE DGE & ORA ANALYSIS (TREATMENT vs CTRL)\n")
+  cat("════════════════════════════════════════════════════════════════\n\n")
+  
+  # ══════════════════════════════════════════════════════════════════════════
+  # SETUP: Sample metadata and treatment groups
+  # ══════════════════════════════════════════════════════════════════════════
+  
+  samples_info <- data.frame(
+    mouse_id = c("979", "TL", "984", "982", "986", "987", "992", "993"),
+    treatment = c("DHT", "DHT", "DHT+E2", "DHT+E2", "ctrl", "ctrl", "E2", "E2"),
+    sample_id = c("sample_979_984", "sample_TL_982", "sample_979_984", "sample_TL_982",
+                  "sample_992_986", "sample_993_987", "sample_992_986", "sample_993_987"),
+    stringsAsFactors = FALSE
+  )
+  
+  # Add treatment groups to Seurat object
+  seurat_obj$treatment_group <- seurat_obj$mouse_id
+  for (i in 1:nrow(samples_info)) {
+    seurat_obj$treatment_group[seurat_obj$mouse_id == samples_info$mouse_id[i]] <- 
+      samples_info$treatment[i]
+  }
+  
+  # Get treatment groups present in the object
+  treatment_groups <- unique(seurat_obj$treatment_group)
+  treatment_groups <- treatment_groups[!is.na(treatment_groups)]
+  
+  # Ensure ctrl is present
+  if (!"ctrl" %in% treatment_groups) {
+    stop("'ctrl' treatment group not found in seurat_obj$treatment_group")
+  }
+  
+  # Define comparisons: each non-ctrl treatment vs ctrl
+  other_groups <- setdiff(treatment_groups, "ctrl")
+  if (length(other_groups) == 0) {
+    stop("No non-ctrl treatment groups found; nothing to compare against ctrl.")
+  }
+  
+  # pairwise_combos: 2 x N matrix, row 1 = treatment, row 2 = ctrl
+  pairwise_combos <- rbind(other_groups, rep("ctrl", length(other_groups)))
+  rownames(pairwise_combos) <- c("treatment", "control")
+  n_comparisons_global <- ncol(pairwise_combos)
+  
+  # Get cell types to analyze
+  if (is.null(cell_types)) {
+    cell_types <- unique(seurat_obj@meta.data[[cluster_column]])
+    cell_types <- cell_types[!is.na(cell_types)]
+    cat("Analyzing ALL cell types found in", cluster_column, "\n")
+  } else {
+    cat("Analyzing specified cell types only\n")
+  }
+  
+  cat("\nCell types to analyze:", length(cell_types), "\n")
+  cat("Treatment groups in data:", paste(treatment_groups, collapse = ", "), "\n")
+  cat("Comparisons per cell type (treatment vs ctrl):", n_comparisons_global, "\n\n")
+  
+  # Create main output directory
+  dir.create(output_base_dir, recursive = TRUE, showWarnings = FALSE)
+  
+  # Initialize master summary
+  master_summary_file <- file.path(output_base_dir, "MASTER_SUMMARY_all_celltypes.csv")
+  master_summary <- data.frame()
+  
+  # ══════════════════════════════════════════════════════════════════════════
+  # OUTER LOOP: ITERATE THROUGH EACH CELL TYPE
+  # ══════════════════════════════════════════════════════════════════════════
+  
+  for (ct_idx in seq_along(cell_types)) {
+    
+    current_celltype <- cell_types[ct_idx]
+    
+    cat("\n\n")
+    cat("████████████████████████████████████████████████████████████████\n")
+    cat("CELL TYPE", ct_idx, "of", length(cell_types), ":", current_celltype, "\n")
+    cat("████████████████████████████████████████████████████████████████\n\n")
+    
+    gc(verbose = FALSE)
+    
+    tryCatch({
+      
+      # ────────────────────────────────────────────────────────────────
+      # SUBSET TO CURRENT CELL TYPE
+      # ────────────────────────────────────────────────────────────────
+      
+      celltype_subset <- subset(seurat_obj, subset = !!sym(cluster_column) == current_celltype)
+      
+      cat("Total cells in", current_celltype, ":", ncol(celltype_subset), "\n")
+      cat("Cells per treatment:\n")
+      print(table(celltype_subset$treatment_group))
+      cat("\n")
+      
+      # Check if we have enough cells overall (min across groups)
+      min_cells_available <- min(table(celltype_subset$treatment_group))
+      if (min_cells_available < min_cells) {
+        cat("⚠ Skipping", current_celltype, "- insufficient cells (min:", min_cells_available, ")\n")
+        next
+      }
+      
+      # Create output directory for this cell type
+      clean_ct_name <- gsub("[^[:alnum:]_]", "_", current_celltype)
+      clean_ct_name <- gsub("_+", "_", clean_ct_name)
+      
+      ct_output_dir <- file.path(output_base_dir, clean_ct_name)
+      ct_dge_dir <- file.path(ct_output_dir, "DGE", test_use)
+      ct_ora_dir <- file.path(ct_output_dir, "ORA")
+      dir.create(ct_dge_dir, recursive = TRUE, showWarnings = FALSE)
+      dir.create(ct_ora_dir, recursive = TRUE, showWarnings = FALSE)
+      
+      n_comparisons <- ncol(pairwise_combos)
+      cat("Running", n_comparisons, "treatment vs ctrl comparisons for", current_celltype, "\n\n")
+      
+      ct_summary <- data.frame()
+      
+      # ────────────────────────────────────────────────────────────────
+      # INNER LOOP: TREATMENT vs CTRL COMPARISONS
+      # ────────────────────────────────────────────────────────────────
+      
+      for (i in 1:n_comparisons) {
+        
+        gc(verbose = FALSE)
+        
+        group1 <- pairwise_combos[1, i]  # treatment
+        group2 <- pairwise_combos[2, i]  # ctrl (reference)
+        comparison_name <- paste(group1, "vs", group2, sep = "_")
+        
+        cat("════════════════════════════════════════════════════════════════\n")
+        cat("Comparison", i, "/", n_comparisons, ":", comparison_name, "\n")
+        cat("════════════════════════════════════════════════════════════════\n")
+        
+        summary_row <- data.frame(
+          cell_type = current_celltype,
+          comparison = comparison_name,
+          group1 = group1,
+          group2 = group2,
+          n_cells_g1_original = 0,
+          n_cells_g2_original = 0,
+          n_cells_g1_used = 0,
+          n_cells_g2_used = 0,
+          downsampled = "no",
+          n_deg_up = 0,
+          n_deg_down = 0,
+          n_deg_total = 0,
+          n_ora_up = 0,
+          n_ora_down = 0,
+          status = "failed",
+          stringsAsFactors = FALSE
+        )
+        
+        tryCatch({
+          
+          # Get cells for each group within this cell type
+          all_cells_g1 <- colnames(celltype_subset)[celltype_subset$treatment_group == group1]
+          all_cells_g2 <- colnames(celltype_subset)[celltype_subset$treatment_group == group2]
+          
+          summary_row$n_cells_g1_original <- length(all_cells_g1)
+          summary_row$n_cells_g2_original <- length(all_cells_g2)
+          
+          cat("  ", group1, ":", length(all_cells_g1), "cells (original)\n")
+          cat("  ", group2, ":", length(all_cells_g2), "cells (original)\n")
+          
+          # Skip this comparison if either group has no cells for this cell type
+          if (length(all_cells_g1) == 0 || length(all_cells_g2) == 0) {
+            cat("  ⚠ Skipping:", comparison_name, "- one of the groups has 0 cells in this cell type\n")
+            summary_row$status <- "skipped_zero_cells"
+            ct_summary <- rbind(ct_summary, summary_row)
+            next
+          }
+          
+          # ────────────────────────────────────────────────────────────
+          # OPTIONAL DOWNSAMPLING
+          # ────────────────────────────────────────────────────────────
+          
+          if (length(all_cells_g1) > max_cells_per_group) {
+            set.seed(random_seed)
+            all_cells_g1 <- sample(all_cells_g1, max_cells_per_group)
+            summary_row$downsampled <- "yes"
+            cat("  ⚠ Downsampled", group1, "to", max_cells_per_group, "\n")
+          }
+          
+          if (length(all_cells_g2) > max_cells_per_group) {
+            set.seed(random_seed)
+            all_cells_g2 <- sample(all_cells_g2, max_cells_per_group)
+            summary_row$downsampled <- "yes"
+            cat("  ⚠ Downsampled", group2, "to", max_cells_per_group, "\n")
+          }
+          
+          summary_row$n_cells_g1_used <- length(all_cells_g1)
+          summary_row$n_cells_g2_used <- length(all_cells_g2)
+          
+          cat("  Using:", length(all_cells_g1), "vs", length(all_cells_g2), "cells\n")
+          
+          if (length(all_cells_g1) < min_cells || length(all_cells_g2) < min_cells) {
+            cat("  ⚠ Skipping:", comparison_name, "- too few cells after filtering\n")
+            summary_row$status <- "skipped_low_cells"
+            ct_summary <- rbind(ct_summary, summary_row)
+            next
+          }
+          
+          # Subset to comparison cells and set identities to treatment_group
+          subset_cells <- c(all_cells_g1, all_cells_g2)
+          comp_obj <- subset(celltype_subset, cells = subset_cells)
+          Idents(comp_obj) <- comp_obj$treatment_group
+          
+          cat("\n  Running FindMarkers (", group1, " vs ", group2, ")\n", sep = "")
+          
+          # ────────────────────────────────────────────────────────────
+          # DIFFERENTIAL EXPRESSION
+          # ────────────────────────────────────────────────────────────
+          
+          dge <- FindMarkers(
+            object = comp_obj,
+            ident.1 = group1,              # treatment
+            ident.2 = group2,              # ctrl (reference)
+            test.use = test_use,
+            min.pct = min_pct,
+            logfc.threshold = logfc_threshold,
+            assay = "RNA",
+            only.pos = FALSE,
+            return.thresh = 1,
+            verbose = FALSE
+          )
+          
+          dge$gene <- rownames(dge)
+          dge$comparison <- comparison_name
+          dge$cell_type <- current_celltype
+          dge$group1 <- group1
+          dge$group2 <- group2
+          
+          pval_col <- ifelse(use_adjusted_pval, "p_val_adj", "p_val")
+          
+          dge_filt <- dplyr::filter(dge, !!sym(pval_col) < pval_threshold_dge)
+          
+          summary_row$n_deg_up <- sum(dge_filt$avg_log2FC > 0, na.rm = TRUE)
+          summary_row$n_deg_down <- sum(dge_filt$avg_log2FC < 0, na.rm = TRUE)
+          summary_row$n_deg_total <- nrow(dge_filt)
+          
+          cat("  ✓ Found", nrow(dge_filt), "DEGs (", summary_row$n_deg_up, 
+              "up,", summary_row$n_deg_down, "down)\n")
+          
+          dge_file <- file.path(ct_dge_dir, paste0("DGE_", comparison_name, ".csv"))
+          write.csv(dge_filt, dge_file, row.names = FALSE)
+          
+          # ────────────────────────────────────────────────────────────
+          # ORA ANALYSIS
+          # ────────────────────────────────────────────────────────────
+          
+          cat("  Running ORA...\n")
+          
+          up_genes <- dge %>%
+            dplyr::filter(!!sym(pval_col) < pval_threshold_ora & avg_log2FC > 0) %>%
+            dplyr::pull(gene)
+          
+          down_genes <- dge %>%
+            dplyr::filter(!!sym(pval_col) < pval_threshold_ora & avg_log2FC < 0) %>%
+            dplyr::pull(gene)
+          
+          # ORA UP
+          if (length(up_genes) >= 5) {
+            cat("    Running ORA for", length(up_genes), "upregulated genes...\n")
+            tryCatch({
+              ora_up <- gost(
+                query = up_genes,
+                organism = organism,
+                significant = TRUE,
+                user_threshold = 0.05,
+                correction_method = "fdr",
+                domain_scope = "annotated",
+                sources = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC"),
+                evcodes = TRUE
+              )
+              
+              if (!is.null(ora_up) && !is.null(ora_up$result)) {
+                ora_up_df <- as.data.frame(ora_up$result)
+                
+                if ("p_value" %in% names(ora_up_df)) {
+                  names(ora_up_df)[names(ora_up_df) == "p_value"] <- "FDR"
+                }
+                
+                all_cols <- names(ora_up_df)
+                cols_to_drop <- c("parents", "source_order", "effective_domain_size", 
+                                  "query", "precision", "recall")
+                cols_to_drop <- cols_to_drop[cols_to_drop %in% all_cols]
+                if (length(cols_to_drop) > 0) {
+                  ora_up_df <- ora_up_df[, !names(ora_up_df) %in% cols_to_drop]
+                }
+                
+                ora_up_df$comparison <- comparison_name
+                ora_up_df$cell_type <- current_celltype
+                ora_up_df$direction <- "UP"
+                ora_up_df$n_input_genes <- length(up_genes)
+                
+                ora_file <- file.path(ct_ora_dir, "UP", paste0("ORA_UP_", comparison_name, ".csv"))
+                dir.create(dirname(ora_file), recursive = TRUE, showWarnings = FALSE)
+                write.csv(ora_up_df, ora_file, row.names = FALSE)
+                
+                summary_row$n_ora_up <- nrow(ora_up_df)
+                cat("    ✓ UP:", nrow(ora_up_df), "enriched terms\n")
+                
+                rm(ora_up, ora_up_df)
+                gc(verbose = FALSE)
+              } else {
+                cat("    - No enriched terms found (UP)\n")
+              }
+            }, error = function(e) {
+              cat("    ⚠ ORA UP error:", e$message, "\n")
+            })
+          } else {
+            cat("    ⚠ Too few UP genes (", length(up_genes), ") for ORA\n", sep = "")
+          }
+          
+          # ORA DOWN
+          if (length(down_genes) >= 5) {
+            cat("    Running ORA for", length(down_genes), "downregulated genes...\n")
+            tryCatch({
+              ora_down <- gost(
+                query = down_genes,
+                organism = organism,
+                significant = TRUE,
+                user_threshold = 0.05,
+                correction_method = "fdr",
+                domain_scope = "annotated",
+                sources = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC"),
+                evcodes = TRUE
+              )
+              
+              if (!is.null(ora_down) && !is.null(ora_down$result)) {
+                ora_down_df <- as.data.frame(ora_down$result)
+                
+                if ("p_value" %in% names(ora_down_df)) {
+                  names(ora_down_df)[names(ora_down_df) == "p_value"] <- "FDR"
+                }
+                
+                all_cols <- names(ora_down_df)
+                cols_to_drop <- c("parents", "source_order", "effective_domain_size", 
+                                  "query", "precision", "recall")
+                cols_to_drop <- cols_to_drop[cols_to_drop %in% all_cols]
+                if (length(cols_to_drop) > 0) {
+                  ora_down_df <- ora_down_df[, !names(ora_down_df) %in% cols_to_drop]
+                }
+                
+                ora_down_df$comparison <- comparison_name
+                ora_down_df$cell_type <- current_celltype
+                ora_down_df$direction <- "DOWN"
+                ora_down_df$n_input_genes <- length(down_genes)
+                
+                ora_file <- file.path(ct_ora_dir, "DOWN", paste0("ORA_DOWN_", comparison_name, ".csv"))
+                dir.create(dirname(ora_file), recursive = TRUE, showWarnings = FALSE)
+                write.csv(ora_down_df, ora_file, row.names = FALSE)
+                
+                summary_row$n_ora_down <- nrow(ora_down_df)
+                cat("    ✓ DOWN:", nrow(ora_down_df), "enriched terms\n")
+                
+                rm(ora_down, ora_down_df)
+                gc(verbose = FALSE)
+              } else {
+                cat("    - No enriched terms found (DOWN)\n")
+              }
+            }, error = function(e) {
+              cat("    ⚠ ORA DOWN error:", e$message, "\n")
+            })
+          } else {
+            cat("    ⚠ Too few DOWN genes (", length(down_genes), ") for ORA\n", sep = "")
+          }
+          
+          summary_row$status <- "completed"
+          cat("  ✓ Comparison completed\n")
+          
+          rm(dge, dge_filt, comp_obj)
+          
+        }, error = function(e) {
+          cat("  ✗ ERROR:", e$message, "\n")
+          summary_row$status <- paste0("error: ", substr(e$message, 1, 100))
+        })
+        
+        ct_summary <- rbind(ct_summary, summary_row)
+        
+      } # end inner loop
+      
+      # Save cell-type summary
+      ct_summary_file <- file.path(ct_output_dir, paste0("SUMMARY_", clean_ct_name, ".csv"))
+      write.csv(ct_summary, ct_summary_file, row.names = FALSE)
+      
+      cat("\n✓ Cell type", current_celltype, "completed\n")
+      cat("  Summary saved to:", ct_summary_file, "\n")
+      
+      master_summary <- rbind(master_summary, ct_summary)
+      write.csv(master_summary, master_summary_file, row.names = FALSE)
+      
+      rm(celltype_subset)
+      gc(verbose = FALSE)
+      
+    }, error = function(e) {
+      cat("✗ ERROR processing cell type", current_celltype, ":", e$message, "\n")
+    })
+    
+  } # end outer loop
+  
+  # ══════════════════════════════════════════════════════════════════════════
+  # FINAL SUMMARY
+  # ══════════════════════════════════════════════════════════════════════════
+  
+  cat("\n\n")
+  cat("████████████████████████████████████████████████████████████████\n")
+  cat("ANALYSIS COMPLETE\n")
+  cat("████████████████████████████████████████████████████████████████\n\n")
+  
+  cat("Results saved to:", output_base_dir, "\n")
+  cat("Master summary:", master_summary_file, "\n\n")
+  
+  n_total <- nrow(master_summary)
+  n_completed <- sum(master_summary$status == "completed", na.rm = TRUE)
+  n_failed <- sum(grepl("error", master_summary$status), na.rm = TRUE)
+  n_skipped <- sum(grepl("skipped", master_summary$status), na.rm = TRUE)
+  
+  cat("Total comparisons across all cell types:", n_total, "\n")
+  cat("  Completed:", n_completed, "\n")
+  cat("  Failed:", n_failed, "\n")
+  cat("  Skipped:", n_skipped, "\n\n")
+  
+  cat("Results by cell type:\n")
+  ct_summary_table <- master_summary %>%
+    dplyr::group_by(cell_type) %>%
+    dplyr::summarise(
+      n_comparisons = dplyr::n(),
+      n_completed = sum(status == "completed"),
+      total_degs = sum(n_deg_total),
+      .groups = "drop"
+    ) %>%
+    dplyr::arrange(dplyr::desc(total_degs))
+  
+  print(ct_summary_table)
+  
+  return(list(
+    summary = master_summary,
+    summary_by_celltype = ct_summary_table,
+    output_dir = output_base_dir,
+    parameters = list(
+      cluster_column = cluster_column,
+      min_cells = min_cells,
+      min_pct = min_pct,
+      logfc_threshold = logfc_threshold,
+      pval_threshold_dge = pval_threshold_dge,
+      pval_threshold_ora = pval_threshold_ora,
+      organism = organism,
+      test_use = test_use,
+      max_cells_per_group = max_cells_per_group,
+      random_seed = random_seed,
+      use_adjusted_pval = use_adjusted_pval
+    )
+  ))
+}
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# USAGE EXAMPLES
+# ══════════════════════════════════════════════════════════════════════════════
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Example 1: Analyze ALL cell types (RECOMMENDED)
+# ──────────────────────────────────────────────────────────────────────────────
+
+gc()
+
+results_all_celltypes <- run_celltype_pairwise_dge_ora(
+  seurat_obj = merged_filt,
+  output_base_dir = "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout/Pairwise_By_CellType_correct_direction",
+  cluster_column = "cell_type_detailed",
+  cell_types = NULL,              # NULL = analyze all cell types
+  min_cells = 20,                 # Min 20 cells per treatment per cell type
+  min_pct = 0.1,                  # Gene in 10% of cells
+  logfc_threshold = 0,            # 
+  pval_threshold_dge = 0.05,      # Save genes with FDR < 0.05
+  pval_threshold_ora = 0.05,      # Use genes with FDR < 0.05 for ORA
+  test_use = "wilcox",            # Wilcoxon test
+  max_cells_per_group = 500000,    # Downsample if > 10k cells per group
+  random_seed = 12345             # For reproducibility
+)
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Example 2: Analyze ONLY specific cell types (ARC neurons)
+# ──────────────────────────────────────────────────────────────────────────────
+
+gc()
+
+results_ARC_only <- run_celltype_pairwise_dge_ora(
+  seurat_obj = merged_filt,
+  output_base_dir = "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout/Pairwise_ARC_Only",
+  cluster_column = "cell_type_detailed",
+  cell_types = c("POMC+ Neurons (ARC)", "AGRP+ Neurons (ARC)"),
+  min_cells = 10,
+  min_pct = 0.15,
+  logfc_threshold = 0.25,
+  pval_threshold_dge = 0.05,
+  pval_threshold_ora = 0.1,
+  test_use = "wilcox",
+  random_seed = 12345
+)
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Example 3: Stricter thresholds
+# ──────────────────────────────────────────────────────────────────────────────
+
+gc()
+
+results_strict <- run_celltype_pairwise_dge_ora(
+  seurat_obj = merged_filt,
+  output_base_dir = "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout/Pairwise_Strict",
+  cluster_column = "cell_type_detailed",
+  min_cells = 30,
+  min_pct = 0.2,
+  logfc_threshold = 0.5,          # 41% fold change
+  pval_threshold_dge = 0.01,      # Very strict
+  pval_threshold_ora = 0.05,
+  test_use = "wilcox",
+  random_seed = 12345
+)
+
+# ══════════════════════════════════════════════════════════════════════════════
+# ACCESSING RESULTS
+# ══════════════════════════════════════════════════════════════════════════════
+
+# View master summary
+print(results_all_celltypes$summary)
+
+# View summary by cell type
+print(results_all_celltypes$summary_by_celltype)
+
+# Check which cell types had most DEGs
+top_celltypes <- results_all_celltypes$summary_by_celltype %>%
+  arrange(desc(total_degs)) %>%
+  head(10)
+print(top_celltypes)
+
+# Load specific results - Example: Oligodendrocytes, DHT+E2 vs DHT
+oligo_dht_e2_vs_dht <- read.csv("F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout/Pairwise_By_CellType/Oligodendrocytes/DGE/wilcox/DGE_DHT+E2_vs_DHT.csv")
+head(oligo_dht_e2_vs_dht)
+
+# Get top 10 downregulated genes in oligodendrocytes
+top_down <- oligo_dht_e2_vs_dht %>%
+  filter(avg_log2FC < 0) %>%
+  arrange(p_val_adj) %>%
+  head(10) %>%
+  select(gene, avg_log2FC, p_val_adj, pct.1, pct.2)
+print(top_down)
+
+# Load ORA results
+ora_down <- read.csv("F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout/Pairwise_By_CellType/Oligodendrocytes/ORA/DOWN/ORA_DOWN_DHT+E2_vs_DHT.csv")
+
+# Top GO terms
+top_go <- ora_down %>%
+  filter(source == "GO:BP") %>%
+  arrange(FDR) %>%
+  head(5) %>%
+  select(term_name, FDR, intersection_size)
+print(top_go)
+
+# ══════════════════════════════════════════════════════════════════════════════
+# END OF SCRIPT
+# ══════════════════════════════════════════════════════════════════════════════
+
+
