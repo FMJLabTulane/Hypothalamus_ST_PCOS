@@ -5388,54 +5388,46 @@ my_pathways_raw_glut_up <- unique(unlist(highlighted_by_file_glut_up))
 cat("\n\nGlutamatergic UP - All highlighted pathways:\n")
 print(my_pathways_raw_glut_up)
 
-# Define pathway groups for Glutamatergic UP (update based on your highlighted pathways)
+# Define pathway groups for Glutamatergic UP
 pathway_color_groups_glut_up <- list(
-  Glutamatergic = c(
+  Synaptic = c(
     "synaptic signaling",
-    "l-glutamate import across plasma membrane",
-    "l-glutamate transmembrane transport",
-    "glutamatergic synapse",
-    "glutamate:sodium symporter activity",
-    "l-glutamate transmembrane transporter activity",
-    "astrocytic glutamate-glutamine uptake and metabolism"
+    "chemical synaptic transmission"
   ),
-  GABAergic = c(
-    "regulation of synaptic transmission, gabaergic",
-    "gamma-aminobutyric acid signaling pathway",
-    "gaba-ergic synapse",
-    "gaba-a receptor complex",
-    "gaba synthesis, release, reuptake and degradation"
+  Glutamatergic = c(
+    "ionotropic glutamate receptor signaling pathway",
+    "glutamatergic synapse",
+    "AMPA glutamate receptor complex",
+    "NMDA selective glutamate receptor complex",
+    "glutamate receptor binding"
   ),
   Metabolism = c(
-    "oxidative phosphorylation",
-    "proton motive force-driven atp synthesis",
-    "aerobic respiration",
-    "electron transport chain",
-    "respiratory chain complex iv",
-    "respiratory chain complex i",
-    "atp biosynthetic process",
+    "ATP synthesis coupled electron transport",
     "tricarboxylic acid cycle",
-    "glycolytic process",
-    "glycolysis / gluconeogenesis",
-    "aerobic respiration and respiratory electron transport"
+    "glycolytic process through fructose-6-phosphate"
   ),
   Vesicle = c(
-    "vesicle-mediated transport in synapse",
-    "vesicle-mediated transport",
-    "synaptic vesicle cycle"
+    "synaptic vesicle cycle",
+    "vesicle organization",
+    "synaptic vesicle priming",
+    "regulated exocytosis",
+    "presynaptic endocytosis",
+    "vesicle fusion"
   ),
-  Development = c(
-    "neurogenesis"
+  Transport = c(
+    "axo-dendritic transport",
+    "axon ensheathment"
   )
 )
 
 group_colors_glut_up <- c(
-  Glutamatergic = "#D55E00",
-  GABAergic     = "#0072B2",
-  Metabolism    = "#E69F00",
-  Vesicle       = "#CC79A7",
-  Development   = "#009E73"
+  Synaptic      = "#E69F00",   # Matte amber
+  Glutamatergic = "#D55E00",   # Matte vermillion
+  Metabolism    = "#009E73",   # Matte teal
+  Vesicle       = "#CC79A7",   # Matte rose
+  Transport     = "#0072B2"    # Matte blue
 )
+
 
 my_pathway_colors_glut_up <- character()
 my_pathways_ordered_glut_up <- character()
