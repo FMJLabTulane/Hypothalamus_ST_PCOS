@@ -3352,6 +3352,27 @@ create_gene_overlay_analysis(
   base_output_path = "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout"
 )
 
+create_gene_overlay_analysis(
+  seurat_obj = merged_filt,
+  gene1 = "Pomc",
+  gene2 = "Kiss1r",
+  base_output_path = "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout"
+)
+
+create_gene_overlay_analysis(
+  seurat_obj = merged_filt,
+  gene1 = "Pomc",
+  gene2 = "Tac2",
+  base_output_path = "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout"
+)
+
+create_gene_overlay_analysis(
+  seurat_obj = merged_filt,
+  gene1 = "Pdyn",
+  gene2 = "Tac2",
+  base_output_path = "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout"
+)
+
 # Check metadata
 # Show me your metadata structure
 head(merged_filt@meta.data, 20)
@@ -3907,598 +3928,6 @@ results_ARC <- create_expression_distribution_by_group(
 print(results_ARC$statistical_tests)
 print(results_ARC$chi_square_test)
 
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# CELL-TYPE-SPECIFIC PAIRWISE DGE & ORA ANALYSIS
-# ══════════════════════════════════════════════════════════════════════════════
-# 
-# Loops through EACH cell type, then performs all pairwise treatment comparisons
-# within that cell type
-#
-# Structure:
-#   For each cell type:
-#     For each treatment comparison:
-#       - Run DGE
-#       - Run ORA
-#       - Save results
-#       - Clear memory
-#
-# This approach:
-#   ✓ Much more biologically meaningful
-#   ✓ Prevents memory errors (small subsets)
-#   ✓ Organized output by cell type
-#   ✓ Reproducible downsampling if still needed
-#
-# ══════════════════════════════════════════════════════════════════════════════
-# Load file
-merged_filt <- qread(r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\objects\merged_filt_clustered.qs)")
-
-# ══════════════════════════════════════════════════════════════════════════════
-# CELL-TYPE-SPECIFIC PAIRWISE DGE & ORA ANALYSIS (FIXED VERSION)
-# ══════════════════════════════════════════════════════════════════════════════
-# 
-# Loops through EACH cell type, then performs all pairwise treatment comparisons
-# within that cell type
-#
-# Structure:
-#   For each cell type:
-#     For each treatment comparison:
-#       - Run DGE
-#       - Run ORA
-#       - Save results
-#       - Clear memory
-#
-# This approach:
-#   ✓ Much more biologically meaningful
-#   ✓ Prevents memory errors (small subsets)
-#   ✓ Organized output by cell type
-#   ✓ Reproducible downsampling if still needed
-#
-# ══════════════════════════════════════════════════════════════════════════════
-
-# ══════════════════════════════════════════════════════════════════════════════
-# CELL-TYPE-SPECIFIC PAIRWISE DGE & ORA ANALYSIS (TREATMENT vs CTRL ONLY)
-# ══════════════════════════════════════════════════════════════════════════════
-
-run_celltype_pairwise_dge_ora <- function(
-    seurat_obj,
-    output_base_dir,
-    cluster_column = "cell_type_detailed",  # Column containing cell type annotations
-    cell_types = NULL,                      # Vector of cell types to analyze (NULL = all)
-    min_cells = 10,                         # Minimum cells per group per cell type
-    min_pct = 0.1,                          # Min fraction expressing gene
-    logfc_threshold = 0.137504,             # Min log2FC (~10% change)
-    pval_threshold_dge = 0.01,              # p-value for saving DGE
-    pval_threshold_ora = 0.05,              # p-value for ORA gene selection
-    use_adjusted_pval = TRUE,               # Use FDR (TRUE) or raw p-val (FALSE)
-    organism = "mmusculus",                 # "mmusculus" or "hsapiens"
-    test_use = "wilcox",                    # Statistical test
-    max_cells_per_group = 10000,            # Downsample if more (per cell type)
-    random_seed = 12345                     # For reproducibility
-) {
-  
-  require(Seurat)
-  require(dplyr)
-  require(gprofiler2)
-  
-  cat("\n════════════════════════════════════════════════════════════════\n")
-  cat("CELL-TYPE-SPECIFIC PAIRWISE DGE & ORA ANALYSIS (TREATMENT vs CTRL)\n")
-  cat("════════════════════════════════════════════════════════════════\n\n")
-  
-  # ══════════════════════════════════════════════════════════════════════════
-  # SETUP: Sample metadata and treatment groups
-  # ══════════════════════════════════════════════════════════════════════════
-  
-  samples_info <- data.frame(
-    mouse_id = c("979", "TL", "984", "982", "986", "987", "992", "993"),
-    treatment = c("DHT", "DHT", "DHT+E2", "DHT+E2", "ctrl", "ctrl", "E2", "E2"),
-    sample_id = c("sample_979_984", "sample_TL_982", "sample_979_984", "sample_TL_982",
-                  "sample_992_986", "sample_993_987", "sample_992_986", "sample_993_987"),
-    stringsAsFactors = FALSE
-  )
-  
-  # Add treatment groups to Seurat object
-  seurat_obj$treatment_group <- seurat_obj$mouse_id
-  for (i in 1:nrow(samples_info)) {
-    seurat_obj$treatment_group[seurat_obj$mouse_id == samples_info$mouse_id[i]] <- 
-      samples_info$treatment[i]
-  }
-  
-  # Get treatment groups present in the object
-  treatment_groups <- unique(seurat_obj$treatment_group)
-  treatment_groups <- treatment_groups[!is.na(treatment_groups)]
-  
-  # Ensure ctrl is present
-  if (!"ctrl" %in% treatment_groups) {
-    stop("'ctrl' treatment group not found in seurat_obj$treatment_group")
-  }
-  
-  # Define comparisons: each non-ctrl treatment vs ctrl
-  other_groups <- setdiff(treatment_groups, "ctrl")
-  if (length(other_groups) == 0) {
-    stop("No non-ctrl treatment groups found; nothing to compare against ctrl.")
-  }
-  
-  # pairwise_combos: 2 x N matrix, row 1 = treatment, row 2 = ctrl
-  pairwise_combos <- rbind(other_groups, rep("ctrl", length(other_groups)))
-  rownames(pairwise_combos) <- c("treatment", "control")
-  n_comparisons_global <- ncol(pairwise_combos)
-  
-  # Get cell types to analyze
-  if (is.null(cell_types)) {
-    cell_types <- unique(seurat_obj@meta.data[[cluster_column]])
-    cell_types <- cell_types[!is.na(cell_types)]
-    cat("Analyzing ALL cell types found in", cluster_column, "\n")
-  } else {
-    cat("Analyzing specified cell types only\n")
-  }
-  
-  cat("\nCell types to analyze:", length(cell_types), "\n")
-  cat("Treatment groups in data:", paste(treatment_groups, collapse = ", "), "\n")
-  cat("Comparisons per cell type (treatment vs ctrl):", n_comparisons_global, "\n\n")
-  
-  # Create main output directory
-  dir.create(output_base_dir, recursive = TRUE, showWarnings = FALSE)
-  
-  # Initialize master summary
-  master_summary_file <- file.path(output_base_dir, "MASTER_SUMMARY_all_celltypes.csv")
-  master_summary <- data.frame()
-  
-  # ══════════════════════════════════════════════════════════════════════════
-  # OUTER LOOP: ITERATE THROUGH EACH CELL TYPE
-  # ══════════════════════════════════════════════════════════════════════════
-  
-  for (ct_idx in seq_along(cell_types)) {
-    
-    current_celltype <- cell_types[ct_idx]
-    
-    cat("\n\n")
-    cat("████████████████████████████████████████████████████████████████\n")
-    cat("CELL TYPE", ct_idx, "of", length(cell_types), ":", current_celltype, "\n")
-    cat("████████████████████████████████████████████████████████████████\n\n")
-    
-    gc(verbose = FALSE)
-    
-    tryCatch({
-      
-      # ────────────────────────────────────────────────────────────────
-      # SUBSET TO CURRENT CELL TYPE
-      # ────────────────────────────────────────────────────────────────
-      
-      celltype_subset <- subset(seurat_obj, subset = !!sym(cluster_column) == current_celltype)
-      
-      cat("Total cells in", current_celltype, ":", ncol(celltype_subset), "\n")
-      cat("Cells per treatment:\n")
-      print(table(celltype_subset$treatment_group))
-      cat("\n")
-      
-      # Check if we have enough cells overall (min across groups)
-      min_cells_available <- min(table(celltype_subset$treatment_group))
-      if (min_cells_available < min_cells) {
-        cat("⚠ Skipping", current_celltype, "- insufficient cells (min:", min_cells_available, ")\n")
-        next
-      }
-      
-      # Create output directory for this cell type
-      clean_ct_name <- gsub("[^[:alnum:]_]", "_", current_celltype)
-      clean_ct_name <- gsub("_+", "_", clean_ct_name)
-      
-      ct_output_dir <- file.path(output_base_dir, clean_ct_name)
-      ct_dge_dir <- file.path(ct_output_dir, "DGE", test_use)
-      ct_ora_dir <- file.path(ct_output_dir, "ORA")
-      dir.create(ct_dge_dir, recursive = TRUE, showWarnings = FALSE)
-      dir.create(ct_ora_dir, recursive = TRUE, showWarnings = FALSE)
-      
-      n_comparisons <- ncol(pairwise_combos)
-      cat("Running", n_comparisons, "treatment vs ctrl comparisons for", current_celltype, "\n\n")
-      
-      ct_summary <- data.frame()
-      
-      # ────────────────────────────────────────────────────────────────
-      # INNER LOOP: TREATMENT vs CTRL COMPARISONS
-      # ────────────────────────────────────────────────────────────────
-      
-      for (i in 1:n_comparisons) {
-        
-        gc(verbose = FALSE)
-        
-        group1 <- pairwise_combos[1, i]  # treatment
-        group2 <- pairwise_combos[2, i]  # ctrl (reference)
-        comparison_name <- paste(group1, "vs", group2, sep = "_")
-        
-        cat("════════════════════════════════════════════════════════════════\n")
-        cat("Comparison", i, "/", n_comparisons, ":", comparison_name, "\n")
-        cat("════════════════════════════════════════════════════════════════\n")
-        
-        summary_row <- data.frame(
-          cell_type = current_celltype,
-          comparison = comparison_name,
-          group1 = group1,
-          group2 = group2,
-          n_cells_g1_original = 0,
-          n_cells_g2_original = 0,
-          n_cells_g1_used = 0,
-          n_cells_g2_used = 0,
-          downsampled = "no",
-          n_deg_up = 0,
-          n_deg_down = 0,
-          n_deg_total = 0,
-          n_ora_up = 0,
-          n_ora_down = 0,
-          status = "failed",
-          stringsAsFactors = FALSE
-        )
-        
-        tryCatch({
-          
-          # Get cells for each group within this cell type
-          all_cells_g1 <- colnames(celltype_subset)[celltype_subset$treatment_group == group1]
-          all_cells_g2 <- colnames(celltype_subset)[celltype_subset$treatment_group == group2]
-          
-          summary_row$n_cells_g1_original <- length(all_cells_g1)
-          summary_row$n_cells_g2_original <- length(all_cells_g2)
-          
-          cat("  ", group1, ":", length(all_cells_g1), "cells (original)\n")
-          cat("  ", group2, ":", length(all_cells_g2), "cells (original)\n")
-          
-          # Skip this comparison if either group has no cells for this cell type
-          if (length(all_cells_g1) == 0 || length(all_cells_g2) == 0) {
-            cat("  ⚠ Skipping:", comparison_name, "- one of the groups has 0 cells in this cell type\n")
-            summary_row$status <- "skipped_zero_cells"
-            ct_summary <- rbind(ct_summary, summary_row)
-            next
-          }
-          
-          # ────────────────────────────────────────────────────────────
-          # OPTIONAL DOWNSAMPLING
-          # ────────────────────────────────────────────────────────────
-          
-          if (length(all_cells_g1) > max_cells_per_group) {
-            set.seed(random_seed)
-            all_cells_g1 <- sample(all_cells_g1, max_cells_per_group)
-            summary_row$downsampled <- "yes"
-            cat("  ⚠ Downsampled", group1, "to", max_cells_per_group, "\n")
-          }
-          
-          if (length(all_cells_g2) > max_cells_per_group) {
-            set.seed(random_seed)
-            all_cells_g2 <- sample(all_cells_g2, max_cells_per_group)
-            summary_row$downsampled <- "yes"
-            cat("  ⚠ Downsampled", group2, "to", max_cells_per_group, "\n")
-          }
-          
-          summary_row$n_cells_g1_used <- length(all_cells_g1)
-          summary_row$n_cells_g2_used <- length(all_cells_g2)
-          
-          cat("  Using:", length(all_cells_g1), "vs", length(all_cells_g2), "cells\n")
-          
-          if (length(all_cells_g1) < min_cells || length(all_cells_g2) < min_cells) {
-            cat("  ⚠ Skipping:", comparison_name, "- too few cells after filtering\n")
-            summary_row$status <- "skipped_low_cells"
-            ct_summary <- rbind(ct_summary, summary_row)
-            next
-          }
-          
-          # Subset to comparison cells and set identities to treatment_group
-          subset_cells <- c(all_cells_g1, all_cells_g2)
-          comp_obj <- subset(celltype_subset, cells = subset_cells)
-          Idents(comp_obj) <- comp_obj$treatment_group
-          
-          cat("\n  Running FindMarkers (", group1, " vs ", group2, ")\n", sep = "")
-          
-          # ────────────────────────────────────────────────────────────
-          # DIFFERENTIAL EXPRESSION
-          # ────────────────────────────────────────────────────────────
-          
-          dge <- FindMarkers(
-            object = comp_obj,
-            ident.1 = group1,              # treatment
-            ident.2 = group2,              # ctrl (reference)
-            test.use = test_use,
-            min.pct = min_pct,
-            logfc.threshold = logfc_threshold,
-            assay = "RNA",
-            only.pos = FALSE,
-            return.thresh = 1,
-            verbose = FALSE
-          )
-          
-          dge$gene <- rownames(dge)
-          dge$comparison <- comparison_name
-          dge$cell_type <- current_celltype
-          dge$group1 <- group1
-          dge$group2 <- group2
-          
-          pval_col <- ifelse(use_adjusted_pval, "p_val_adj", "p_val")
-          
-          dge_filt <- dplyr::filter(dge, !!sym(pval_col) < pval_threshold_dge)
-          
-          summary_row$n_deg_up <- sum(dge_filt$avg_log2FC > 0, na.rm = TRUE)
-          summary_row$n_deg_down <- sum(dge_filt$avg_log2FC < 0, na.rm = TRUE)
-          summary_row$n_deg_total <- nrow(dge_filt)
-          
-          cat("  ✓ Found", nrow(dge_filt), "DEGs (", summary_row$n_deg_up, 
-              "up,", summary_row$n_deg_down, "down)\n")
-          
-          dge_file <- file.path(ct_dge_dir, paste0("DGE_", comparison_name, ".csv"))
-          write.csv(dge_filt, dge_file, row.names = FALSE)
-          
-          # ────────────────────────────────────────────────────────────
-          # ORA ANALYSIS
-          # ────────────────────────────────────────────────────────────
-          
-          cat("  Running ORA...\n")
-          
-          up_genes <- dge %>%
-            dplyr::filter(!!sym(pval_col) < pval_threshold_ora & avg_log2FC > 0) %>%
-            dplyr::pull(gene)
-          
-          down_genes <- dge %>%
-            dplyr::filter(!!sym(pval_col) < pval_threshold_ora & avg_log2FC < 0) %>%
-            dplyr::pull(gene)
-          
-          # ORA UP
-          if (length(up_genes) >= 5) {
-            cat("    Running ORA for", length(up_genes), "upregulated genes...\n")
-            tryCatch({
-              ora_up <- gost(
-                query = up_genes,
-                organism = organism,
-                significant = TRUE,
-                user_threshold = 0.05,
-                correction_method = "fdr",
-                domain_scope = "annotated",
-                sources = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC"),
-                evcodes = TRUE
-              )
-              
-              if (!is.null(ora_up) && !is.null(ora_up$result)) {
-                ora_up_df <- as.data.frame(ora_up$result)
-                
-                if ("p_value" %in% names(ora_up_df)) {
-                  names(ora_up_df)[names(ora_up_df) == "p_value"] <- "FDR"
-                }
-                
-                all_cols <- names(ora_up_df)
-                cols_to_drop <- c("parents", "source_order", "effective_domain_size", 
-                                  "query", "precision", "recall")
-                cols_to_drop <- cols_to_drop[cols_to_drop %in% all_cols]
-                if (length(cols_to_drop) > 0) {
-                  ora_up_df <- ora_up_df[, !names(ora_up_df) %in% cols_to_drop]
-                }
-                
-                ora_up_df$comparison <- comparison_name
-                ora_up_df$cell_type <- current_celltype
-                ora_up_df$direction <- "UP"
-                ora_up_df$n_input_genes <- length(up_genes)
-                
-                ora_file <- file.path(ct_ora_dir, "UP", paste0("ORA_UP_", comparison_name, ".csv"))
-                dir.create(dirname(ora_file), recursive = TRUE, showWarnings = FALSE)
-                write.csv(ora_up_df, ora_file, row.names = FALSE)
-                
-                summary_row$n_ora_up <- nrow(ora_up_df)
-                cat("    ✓ UP:", nrow(ora_up_df), "enriched terms\n")
-                
-                rm(ora_up, ora_up_df)
-                gc(verbose = FALSE)
-              } else {
-                cat("    - No enriched terms found (UP)\n")
-              }
-            }, error = function(e) {
-              cat("    ⚠ ORA UP error:", e$message, "\n")
-            })
-          } else {
-            cat("    ⚠ Too few UP genes (", length(up_genes), ") for ORA\n", sep = "")
-          }
-          
-          # ORA DOWN
-          if (length(down_genes) >= 5) {
-            cat("    Running ORA for", length(down_genes), "downregulated genes...\n")
-            tryCatch({
-              ora_down <- gost(
-                query = down_genes,
-                organism = organism,
-                significant = TRUE,
-                user_threshold = 0.05,
-                correction_method = "fdr",
-                domain_scope = "annotated",
-                sources = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC"),
-                evcodes = TRUE
-              )
-              
-              if (!is.null(ora_down) && !is.null(ora_down$result)) {
-                ora_down_df <- as.data.frame(ora_down$result)
-                
-                if ("p_value" %in% names(ora_down_df)) {
-                  names(ora_down_df)[names(ora_down_df) == "p_value"] <- "FDR"
-                }
-                
-                all_cols <- names(ora_down_df)
-                cols_to_drop <- c("parents", "source_order", "effective_domain_size", 
-                                  "query", "precision", "recall")
-                cols_to_drop <- cols_to_drop[cols_to_drop %in% all_cols]
-                if (length(cols_to_drop) > 0) {
-                  ora_down_df <- ora_down_df[, !names(ora_down_df) %in% cols_to_drop]
-                }
-                
-                ora_down_df$comparison <- comparison_name
-                ora_down_df$cell_type <- current_celltype
-                ora_down_df$direction <- "DOWN"
-                ora_down_df$n_input_genes <- length(down_genes)
-                
-                ora_file <- file.path(ct_ora_dir, "DOWN", paste0("ORA_DOWN_", comparison_name, ".csv"))
-                dir.create(dirname(ora_file), recursive = TRUE, showWarnings = FALSE)
-                write.csv(ora_down_df, ora_file, row.names = FALSE)
-                
-                summary_row$n_ora_down <- nrow(ora_down_df)
-                cat("    ✓ DOWN:", nrow(ora_down_df), "enriched terms\n")
-                
-                rm(ora_down, ora_down_df)
-                gc(verbose = FALSE)
-              } else {
-                cat("    - No enriched terms found (DOWN)\n")
-              }
-            }, error = function(e) {
-              cat("    ⚠ ORA DOWN error:", e$message, "\n")
-            })
-          } else {
-            cat("    ⚠ Too few DOWN genes (", length(down_genes), ") for ORA\n", sep = "")
-          }
-          
-          summary_row$status <- "completed"
-          cat("  ✓ Comparison completed\n")
-          
-          rm(dge, dge_filt, comp_obj)
-          
-        }, error = function(e) {
-          cat("  ✗ ERROR:", e$message, "\n")
-          summary_row$status <- paste0("error: ", substr(e$message, 1, 100))
-        })
-        
-        ct_summary <- rbind(ct_summary, summary_row)
-        
-      } # end inner loop
-      
-      # Save cell-type summary
-      ct_summary_file <- file.path(ct_output_dir, paste0("SUMMARY_", clean_ct_name, ".csv"))
-      write.csv(ct_summary, ct_summary_file, row.names = FALSE)
-      
-      cat("\n✓ Cell type", current_celltype, "completed\n")
-      cat("  Summary saved to:", ct_summary_file, "\n")
-      
-      master_summary <- rbind(master_summary, ct_summary)
-      write.csv(master_summary, master_summary_file, row.names = FALSE)
-      
-      rm(celltype_subset)
-      gc(verbose = FALSE)
-      
-    }, error = function(e) {
-      cat("✗ ERROR processing cell type", current_celltype, ":", e$message, "\n")
-    })
-    
-  } # end outer loop
-  
-  # ══════════════════════════════════════════════════════════════════════════
-  # FINAL SUMMARY
-  # ══════════════════════════════════════════════════════════════════════════
-  
-  cat("\n\n")
-  cat("████████████████████████████████████████████████████████████████\n")
-  cat("ANALYSIS COMPLETE\n")
-  cat("████████████████████████████████████████████████████████████████\n\n")
-  
-  cat("Results saved to:", output_base_dir, "\n")
-  cat("Master summary:", master_summary_file, "\n\n")
-  
-  n_total <- nrow(master_summary)
-  n_completed <- sum(master_summary$status == "completed", na.rm = TRUE)
-  n_failed <- sum(grepl("error", master_summary$status), na.rm = TRUE)
-  n_skipped <- sum(grepl("skipped", master_summary$status), na.rm = TRUE)
-  
-  cat("Total comparisons across all cell types:", n_total, "\n")
-  cat("  Completed:", n_completed, "\n")
-  cat("  Failed:", n_failed, "\n")
-  cat("  Skipped:", n_skipped, "\n\n")
-  
-  cat("Results by cell type:\n")
-  ct_summary_table <- master_summary %>%
-    dplyr::group_by(cell_type) %>%
-    dplyr::summarise(
-      n_comparisons = dplyr::n(),
-      n_completed = sum(status == "completed"),
-      total_degs = sum(n_deg_total),
-      .groups = "drop"
-    ) %>%
-    dplyr::arrange(dplyr::desc(total_degs))
-  
-  print(ct_summary_table)
-  
-  return(list(
-    summary = master_summary,
-    summary_by_celltype = ct_summary_table,
-    output_dir = output_base_dir,
-    parameters = list(
-      cluster_column = cluster_column,
-      min_cells = min_cells,
-      min_pct = min_pct,
-      logfc_threshold = logfc_threshold,
-      pval_threshold_dge = pval_threshold_dge,
-      pval_threshold_ora = pval_threshold_ora,
-      organism = organism,
-      test_use = test_use,
-      max_cells_per_group = max_cells_per_group,
-      random_seed = random_seed,
-      use_adjusted_pval = use_adjusted_pval
-    )
-  ))
-}
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# USAGE EXAMPLES
-# ══════════════════════════════════════════════════════════════════════════════
-
-# ──────────────────────────────────────────────────────────────────────────────
-# Example 1: Analyze ALL cell types (RECOMMENDED)
-# ──────────────────────────────────────────────────────────────────────────────
-
-gc()
-
-results_all_celltypes <- run_celltype_pairwise_dge_ora(
-  seurat_obj = merged_filt,
-  output_base_dir = "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout/Pairwise_By_CellType_correct_direction",
-  cluster_column = "cell_type_detailed",
-  cell_types = NULL,              # NULL = analyze all cell types
-  min_cells = 20,                 # Min 20 cells per treatment per cell type
-  min_pct = 0.1,                  # Gene in 10% of cells
-  logfc_threshold = 0,            # 
-  pval_threshold_dge = 0.05,      # Save genes with FDR < 0.05
-  pval_threshold_ora = 0.05,      # Use genes with FDR < 0.05 for ORA
-  test_use = "wilcox",            # Wilcoxon test
-  max_cells_per_group = 500000,    # Downsample if > 10k cells per group
-  random_seed = 12345             # For reproducibility
-)
-
-# ──────────────────────────────────────────────────────────────────────────────
-# Example 2: Analyze ONLY specific cell types (ARC neurons)
-# ──────────────────────────────────────────────────────────────────────────────
-
-gc()
-
-results_ARC_only <- run_celltype_pairwise_dge_ora(
-  seurat_obj = merged_filt,
-  output_base_dir = "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout/Pairwise_ARC_Only",
-  cluster_column = "cell_type_detailed",
-  cell_types = c("POMC+ Neurons (ARC)", "AGRP+ Neurons (ARC)"),
-  min_cells = 10,
-  min_pct = 0.15,
-  logfc_threshold = 0.25,
-  pval_threshold_dge = 0.05,
-  pval_threshold_ora = 0.1,
-  test_use = "wilcox",
-  random_seed = 12345
-)
-
-# ──────────────────────────────────────────────────────────────────────────────
-# Example 3: Stricter thresholds
-# ──────────────────────────────────────────────────────────────────────────────
-
-gc()
-
-results_strict <- run_celltype_pairwise_dge_ora(
-  seurat_obj = merged_filt,
-  output_base_dir = "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout/Pairwise_Strict",
-  cluster_column = "cell_type_detailed",
-  min_cells = 30,
-  min_pct = 0.2,
-  logfc_threshold = 0.5,          # 41% fold change
-  pval_threshold_dge = 0.01,      # Very strict
-  pval_threshold_ora = 0.05,
-  test_use = "wilcox",
-  random_seed = 12345
-)
-
 # ══════════════════════════════════════════════════════════════════════════════
 # ACCESSING RESULTS
 # ══════════════════════════════════════════════════════════════════════════════
@@ -4542,4 +3971,1803 @@ print(top_go)
 # END OF SCRIPT
 # ══════════════════════════════════════════════════════════════════════════════
 
+# Check if Tac2 is present in your dataset
+"Tac2" %in% rownames(seurat)
 
+# Visualize Tac2 expression on UMAP
+FeaturePlot(merged_filt, features = "Tac2", cols = c("lightgrey", "red"))
+
+# Check expression across cell types
+VlnPlot(merged_filt, features = "Tac2", group.by = "cell_type_detailed", pt.size = 0)
+
+# See which clusters/cell types express Tac2
+DotPlot(merged_filt, features = c("Tac2", "Pdyn", "Kiss1r", "Tacr3"), 
+        group.by = "cell_type_detailed") + RotatedAxis()
+
+# Get summary statistics
+mean(GetAssayData(seurat, layer = "data")["Tac2", ])
+sum(GetAssayData(seurat, layer = "data")["Tac2", ] > 0)  # number of cells expressing Tac2
+
+# Quick summary table
+expr <- GetAssayData(merged_filt, layer = "data")
+
+summary_df <- data.frame(
+  Cell_Type = names(table(merged_filt$cell_type_detailed)),
+  Total_Cells = as.numeric(table(merged_filt$cell_type_detailed)),
+  Tac2_pos = sapply(levels(factor(merged_filt$cell_type_detailed)), function(ct) {
+    sum(expr["Tac2", merged_filt$cell_type_detailed == ct] > 0)
+  }),
+  Pdyn_pos = sapply(levels(factor(merged_filt$cell_type_detailed)), function(ct) {
+    sum(expr["Pdyn", merged_filt$cell_type_detailed == ct] > 0)
+  }),
+  Kiss1r_pos = sapply(levels(factor(merged_filt$cell_type_detailed)), function(ct) {
+    sum(expr["Kiss1r", merged_filt$cell_type_detailed == ct] > 0)
+  }),
+  Tacr3_pos = sapply(levels(factor(merged_filt$cell_type_detailed)), function(ct) {
+    sum(expr["Tacr3", merged_filt$cell_type_detailed == ct] > 0)
+  })
+)
+
+print(summary_df)
+#write.csv(summary_df, "marker_summary.csv", row.names = FALSE)
+
+
+# Filter to only control samples and create Kiss1r spatial plots
+library(Seurat)
+library(ggplot2)
+
+# Subset to only control samples
+ctrl_samples <- subset(merged_filt, subset = treatment == "ctrl")
+
+cat("Control samples:\n")
+print(table(ctrl_samples$mouse_id))
+
+# Get control sample info
+ctrl_info <- data.frame(
+  mouse_id = "986",
+  treatment = "ctrl",
+  sample_id = "sample_992_986",
+  label = "986_ctrl",
+  stringsAsFactors = FALSE
+)
+
+# Simple spatial feature plot for Kiss1r
+SpatialFeaturePlot(
+  ctrl_samples,
+  features = "Kiss1r",
+  images = ctrl_info$sample_id,
+  pt.size.factor = 1.6,
+  alpha = c(0.1, 1)
+) + 
+  scale_fill_gradientn(colors = c("lightgrey", "yellow", "red")) +
+  ggtitle("Kiss1r Expression - Control Sample")
+
+# Save it
+ggsave("Kiss1r_spatial_control.pdf", width = 10, height = 8)
+ggsave("Kiss1r_spatial_control.png", width = 10, height = 8, dpi = 300)
+
+# Or use your overlay function for Kiss1r with another marker
+create_gene_overlay_analysis(
+  seurat_obj = ctrl_samples,
+  gene1 = "Kiss1r",
+  gene2 = "Tac2",  # or "Pdyn" or any other marker
+  base_output_path = "Kiss1r_spatial_analysis",
+  samples_info = ctrl_info
+)
+
+# ══════════════════════════════════════════════════════════════════════════════
+# RECLASSIFY TAC2+/PDYN+ CELLS AS KNDy-LIKE
+# ══════════════════════════════════════════════════════════════════════════════
+
+# Get expression matrix (normalized data layer)
+expr <- GetAssayData(merged_filt, layer = "data")
+
+# Create new metadata column starting from current annotation
+merged_filt$cell_type_KNDy_like <- merged_filt$cell_type_detailed
+
+# Identify Tac2+ and Pdyn+ cells (expression > 0)
+is_Tac2_pos <- expr["Tac2", ] > 0
+is_Pdyn_pos <- expr["Pdyn", ] > 0
+
+# Double-positive cells = KNDy-like
+kndy_like_cells <- is_Tac2_pos & is_Pdyn_pos
+
+# Reclassify those cells
+merged_filt$cell_type_KNDy_like[kndy_like_cells] <- "Tac2+/Pdyn+ neurons (KNDy-like)"
+
+# ══════════════════════════════════════════════════════════════════════════════
+# VERIFY RECLASSIFICATION
+# ══════════════════════════════════════════════════════════════════════════════
+
+# Summary of how many cells were reclassified
+cat("\nTotal KNDy-like cells identified:", sum(kndy_like_cells), "\n\n")
+
+# Cross-tabulation: original vs new annotation
+cat("Cross-tabulation (original cell type vs KNDy-like annotation):\n")
+print(table(Original = merged_filt$cell_type_detailed, 
+            New = merged_filt$cell_type_KNDy_like))
+
+# Summary of new annotation
+cat("\n\nSummary of new cell_type_KNDy_like annotation:\n")
+print(table(merged_filt$cell_type_KNDy_like))
+
+# Optional: Save the updated object
+qsave(merged_filt, 
+      "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/objects/merged_filt_KNDy_reclassified.qs")
+
+cat("\n✓ Reclassification complete!\n")
+cat("  Use 'cell_type_KNDy_like' as your cluster_column for downstream analyses\n")
+
+# Get summary statistics
+mean(GetAssayData(merged_filt, layer = "data")["Tac2", ])
+sum(GetAssayData(merged_filt, layer = "data")["Tac2", ] > 0)  # number of cells expressing Tac2
+
+# Quick summary table
+expr <- GetAssayData(merged_filt, layer = "data")
+
+summary_df <- data.frame(
+  Cell_Type = names(table(merged_filt$cell_type_detailed)),
+  Total_Cells = as.numeric(table(merged_filt$cell_type_detailed)),
+  Tac2_pos = sapply(levels(factor(merged_filt$cell_type_detailed)), function(ct) {
+    sum(expr["Tac2", merged_filt$cell_type_detailed == ct] > 0)
+  }),
+  Pdyn_pos = sapply(levels(factor(merged_filt$cell_type_detailed)), function(ct) {
+    sum(expr["Pdyn", merged_filt$cell_type_detailed == ct] > 0)
+  }),
+  Kiss1r_pos = sapply(levels(factor(merged_filt$cell_type_detailed)), function(ct) {
+    sum(expr["Kiss1r", merged_filt$cell_type_detailed == ct] > 0)
+  }),
+  Tacr3_pos = sapply(levels(factor(merged_filt$cell_type_detailed)), function(ct) {
+    sum(expr["Tacr3", merged_filt$cell_type_detailed == ct] > 0)
+  })
+)
+
+print(summary_df)
+
+# ══════════════════════════════════════════════════════════════════════════════
+# CELL-TYPE-SPECIFIC PAIRWISE DGE & ORA ANALYSIS
+# ══════════════════════════════════════════════════════════════════════════════
+# 
+# Loops through EACH cell type, then performs all pairwise treatment comparisons
+# within that cell type
+#
+# Structure:
+#   For each cell type:
+#     For each treatment comparison:
+#       - Run DGE
+#       - Run ORA
+#       - Save results
+#       - Clear memory
+#
+# This approach:
+#   ✓ Much more biologically meaningful
+#   ✓ Prevents memory errors (small subsets)
+#   ✓ Organized output by cell type
+#   ✓ Reproducible downsampling if still needed
+#
+# ══════════════════════════════════════════════════════════════════════════════
+# Load file
+merged_filt <- qread(r"(F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/objects/merged_filt_KNDy_reclassified.qs)")
+
+# ══════════════════════════════════════════════════════════════════════════════
+# CELL-TYPE-SPECIFIC PAIRWISE DGE & ORA ANALYSIS (FIXED VERSION)
+# ══════════════════════════════════════════════════════════════════════════════
+# 
+# Loops through EACH cell type, then performs all pairwise treatment comparisons
+# within that cell type
+#
+# Structure:
+#   For each cell type:
+#     For each treatment comparison:
+#       - Run DGE
+#       - Run ORA
+#       - Save results
+#       - Clear memory
+#
+# This approach:
+#   ✓ Much more biologically meaningful
+#   ✓ Prevents memory errors (small subsets)
+#   ✓ Organized output by cell type
+#   ✓ Reproducible downsampling if still needed
+#
+# ══════════════════════════════════════════════════════════════════════════════
+
+# ══════════════════════════════════════════════════════════════════════════════
+# CELL-TYPE-SPECIFIC PAIRWISE DGE & ORA ANALYSIS (TREATMENT vs CTRL ONLY)
+# ══════════════════════════════════════════════════════════════════════════════
+
+run_celltype_pairwise_dge_ora <- function(
+    seurat_obj,
+    output_base_dir,
+    cluster_column = "cell_type_KNDy_like",
+    cell_types = NULL,
+    min_cells = 10,
+    min_pct = 0.1,
+    logfc_threshold = 0,
+    pval_threshold_dge = 1,
+    pval_threshold_ora = 0.05,
+    use_adjusted_pval = TRUE,
+    organism = "mmusculus",
+    test_use = "wilcox",
+    max_cells_per_group = 10000,
+    random_seed = 12345
+) {
+  
+  require(Seurat)
+  require(dplyr)
+  require(gprofiler2)
+  
+  cat("\n════════════════════════════════════════════════════════════════\n")
+  cat("CELL-TYPE-SPECIFIC ALL PAIRWISE DGE & ORA (CTRL AS REFERENCE)\n")
+  cat("════════════════════════════════════════════════════════════════\n\n")
+  
+  # ══════════════════════════════════════════════════════════════════════════
+  # SETUP: Sample metadata and treatment groups
+  # ══════════════════════════════════════════════════════════════════════════
+  
+  samples_info <- data.frame(
+    mouse_id = c("979", "TL", "984", "982", "986", "987", "992", "993"),
+    treatment = c("DHT", "DHT", "DHT+E2", "DHT+E2", "ctrl", "ctrl", "E2", "E2"),
+    sample_id = c("sample_979_984", "sample_TL_982", "sample_979_984", "sample_TL_982",
+                  "sample_992_986", "sample_993_987", "sample_992_986", "sample_993_987"),
+    stringsAsFactors = FALSE
+  )
+  
+  seurat_obj$treatment_group <- seurat_obj$mouse_id
+  for (i in 1:nrow(samples_info)) {
+    seurat_obj$treatment_group[seurat_obj$mouse_id == samples_info$mouse_id[i]] <- 
+      samples_info$treatment[i]
+  }
+  
+  treatment_groups <- unique(seurat_obj$treatment_group)
+  treatment_groups <- treatment_groups[!is.na(treatment_groups)]
+  
+  # ══════════════════════════════════════════════════════════════════════════
+  # GENERATE ALL PAIRWISE COMPARISONS (CTRL ALWAYS AS GROUP2/REFERENCE)
+  # ══════════════════════════════════════════════════════════════════════════
+  
+  # Generate all pairwise combinations
+  all_combos <- combn(treatment_groups, 2, simplify = FALSE)
+  
+  # Rearrange so ctrl is always group2 (reference) when present
+  pairwise_list <- lapply(all_combos, function(pair) {
+    if ("ctrl" %in% pair) {
+      # ctrl as group2 (reference)
+      if (pair[1] == "ctrl") {
+        c(pair[2], pair[1])  # Swap
+      } else {
+        pair  # Already correct
+      }
+    } else {
+      # Non-ctrl vs non-ctrl: keep alphabetical order
+      sort(pair)
+    }
+  })
+  
+  # Convert to matrix format (2 rows x N comparisons)
+  pairwise_combos <- do.call(cbind, pairwise_list)
+  rownames(pairwise_combos) <- c("group1", "group2")
+  
+  n_comparisons_global <- ncol(pairwise_combos)
+  
+  if (is.null(cell_types)) {
+    cell_types <- unique(seurat_obj@meta.data[[cluster_column]])
+    cell_types <- cell_types[!is.na(cell_types)]
+    cat("Analyzing ALL cell types found in", cluster_column, "\n")
+  } else {
+    cat("Analyzing specified cell types only\n")
+  }
+  
+  cat("\nCell types to analyze:", length(cell_types), "\n")
+  cat("Treatment groups in data:", paste(treatment_groups, collapse = ", "), "\n")
+  cat("Total pairwise comparisons per cell type:", n_comparisons_global, "\n")
+  cat("Comparisons:\n")
+  for(j in 1:ncol(pairwise_combos)) {
+    cat("  ", pairwise_combos[1,j], "vs", pairwise_combos[2,j], "\n")
+  }
+  cat("\n")
+  
+  dir.create(output_base_dir, recursive = TRUE, showWarnings = FALSE)
+  
+  master_summary_file <- file.path(output_base_dir, "MASTER_SUMMARY_all_celltypes.csv")
+  master_summary <- data.frame()
+  
+  # ══════════════════════════════════════════════════════════════════════════
+  # OUTER LOOP: ITERATE THROUGH EACH CELL TYPE
+  # ══════════════════════════════════════════════════════════════════════════
+  
+  for (ct_idx in seq_along(cell_types)) {
+    
+    current_celltype <- cell_types[ct_idx]
+    
+    cat("\n\n")
+    cat("████████████████████████████████████████████████████████████████\n")
+    cat("CELL TYPE", ct_idx, "of", length(cell_types), ":", current_celltype, "\n")
+    cat("████████████████████████████████████████████████████████████████\n\n")
+    
+    gc(verbose = FALSE)
+    
+    tryCatch({
+      
+      celltype_subset <- subset(seurat_obj, subset = !!sym(cluster_column) == current_celltype)
+      
+      cat("Total cells in", current_celltype, ":", ncol(celltype_subset), "\n")
+      cat("Cells per treatment:\n")
+      print(table(celltype_subset$treatment_group))
+      cat("\n")
+      
+      min_cells_available <- min(table(celltype_subset$treatment_group))
+      if (min_cells_available < min_cells) {
+        cat("⚠ Skipping", current_celltype, "- insufficient cells (min:", min_cells_available, ")\n")
+        next
+      }
+      
+      clean_ct_name <- gsub("[^[:alnum:]_]", "_", current_celltype)
+      clean_ct_name <- gsub("_+", "_", clean_ct_name)
+      
+      ct_output_dir <- file.path(output_base_dir, clean_ct_name)
+      ct_dge_dir <- file.path(ct_output_dir, "DGE", test_use)
+      ct_ora_dir <- file.path(ct_output_dir, "ORA")
+      dir.create(ct_dge_dir, recursive = TRUE, showWarnings = FALSE)
+      dir.create(ct_ora_dir, recursive = TRUE, showWarnings = FALSE)
+      
+      n_comparisons <- ncol(pairwise_combos)
+      cat("Running", n_comparisons, "pairwise comparisons for", current_celltype, "\n\n")
+      
+      ct_summary <- data.frame()
+      
+      # ────────────────────────────────────────────────────────────────
+      # INNER LOOP: ALL PAIRWISE COMPARISONS
+      # ────────────────────────────────────────────────────────────────
+      
+      for (i in 1:n_comparisons) {
+        
+        gc(verbose = FALSE)
+        
+        group1 <- pairwise_combos[1, i]
+        group2 <- pairwise_combos[2, i]
+        comparison_name <- paste(group1, "vs", group2, sep = "_")
+        
+        cat("════════════════════════════════════════════════════════════════\n")
+        cat("Comparison", i, "/", n_comparisons, ":", comparison_name, "\n")
+        cat("════════════════════════════════════════════════════════════════\n")
+        
+        summary_row <- data.frame(
+          cell_type = current_celltype,
+          comparison = comparison_name,
+          group1 = group1,
+          group2 = group2,
+          n_cells_g1_original = 0,
+          n_cells_g2_original = 0,
+          n_cells_g1_used = 0,
+          n_cells_g2_used = 0,
+          downsampled = "no",
+          n_deg_up = 0,
+          n_deg_down = 0,
+          n_deg_total = 0,
+          n_ora_up = 0,
+          n_ora_down = 0,
+          status = "failed",
+          stringsAsFactors = FALSE
+        )
+        
+        tryCatch({
+          
+          all_cells_g1 <- colnames(celltype_subset)[celltype_subset$treatment_group == group1]
+          all_cells_g2 <- colnames(celltype_subset)[celltype_subset$treatment_group == group2]
+          
+          summary_row$n_cells_g1_original <- length(all_cells_g1)
+          summary_row$n_cells_g2_original <- length(all_cells_g2)
+          
+          cat("  ", group1, ":", length(all_cells_g1), "cells (original)\n")
+          cat("  ", group2, ":", length(all_cells_g2), "cells (original)\n")
+          
+          if (length(all_cells_g1) == 0 || length(all_cells_g2) == 0) {
+            cat("  ⚠ Skipping:", comparison_name, "- one of the groups has 0 cells\n")
+            summary_row$status <- "skipped_zero_cells"
+            ct_summary <- rbind(ct_summary, summary_row)
+            next
+          }
+          
+          if (length(all_cells_g1) > max_cells_per_group) {
+            set.seed(random_seed)
+            all_cells_g1 <- sample(all_cells_g1, max_cells_per_group)
+            summary_row$downsampled <- "yes"
+            cat("  ⚠ Downsampled", group1, "to", max_cells_per_group, "\n")
+          }
+          
+          if (length(all_cells_g2) > max_cells_per_group) {
+            set.seed(random_seed)
+            all_cells_g2 <- sample(all_cells_g2, max_cells_per_group)
+            summary_row$downsampled <- "yes"
+            cat("  ⚠ Downsampled", group2, "to", max_cells_per_group, "\n")
+          }
+          
+          summary_row$n_cells_g1_used <- length(all_cells_g1)
+          summary_row$n_cells_g2_used <- length(all_cells_g2)
+          
+          cat("  Using:", length(all_cells_g1), "vs", length(all_cells_g2), "cells\n")
+          
+          if (length(all_cells_g1) < min_cells || length(all_cells_g2) < min_cells) {
+            cat("  ⚠ Skipping:", comparison_name, "- too few cells\n")
+            summary_row$status <- "skipped_low_cells"
+            ct_summary <- rbind(ct_summary, summary_row)
+            next
+          }
+          
+          subset_cells <- c(all_cells_g1, all_cells_g2)
+          comp_obj <- subset(celltype_subset, cells = subset_cells)
+          Idents(comp_obj) <- comp_obj$treatment_group
+          
+          cat("\n  Running FindMarkers (", group1, " vs ", group2, ")\n", sep = "")
+          
+          # ────────────────────────────────────────────────────────────
+          # DIFFERENTIAL EXPRESSION
+          # ────────────────────────────────────────────────────────────
+          
+          dge <- FindMarkers(
+            object = comp_obj,
+            ident.1 = group1,
+            ident.2 = group2,
+            test.use = test_use,
+            min.pct = min_pct,
+            logfc.threshold = logfc_threshold,
+            assay = "RNA",
+            only.pos = FALSE,
+            return.thresh = 1,
+            verbose = FALSE
+          )
+          
+          dge$gene <- rownames(dge)
+          dge$comparison <- comparison_name
+          dge$cell_type <- current_celltype
+          dge$group1 <- group1
+          dge$group2 <- group2
+          
+          # ────────────────────────────────────────────────────────────
+          # ADD LINEAR FC AND MEAN/SD EXPRESSION
+          # ────────────────────────────────────────────────────────────
+          
+          dge$linear_FC <- ifelse(dge$avg_log2FC >= 0,
+                                  2^dge$avg_log2FC,
+                                  -1 / (2^abs(dge$avg_log2FC)))
+          
+          expr_data <- GetAssayData(comp_obj, layer = "data", assay = "RNA")
+          genes_in_dge <- dge$gene
+          
+          dge$mean_expr_group1 <- sapply(genes_in_dge, function(g) {
+            mean(expr_data[g, all_cells_g1], na.rm = TRUE)
+          })
+          
+          dge$mean_expr_group2 <- sapply(genes_in_dge, function(g) {
+            mean(expr_data[g, all_cells_g2], na.rm = TRUE)
+          })
+          
+          dge$sd_expr_group1 <- sapply(genes_in_dge, function(g) {
+            sd(expr_data[g, all_cells_g1], na.rm = TRUE)
+          })
+          
+          dge$sd_expr_group2 <- sapply(genes_in_dge, function(g) {
+            sd(expr_data[g, all_cells_g2], na.rm = TRUE)
+          })
+          
+          # ────────────────────────────────────────────────────────────
+          # FILTER AND SAVE DGE
+          # ────────────────────────────────────────────────────────────
+          
+          pval_col <- ifelse(use_adjusted_pval, "p_val_adj", "p_val")
+          dge_filt <- dplyr::filter(dge, !!sym(pval_col) < pval_threshold_dge)
+          
+          summary_row$n_deg_up <- sum(dge_filt$avg_log2FC > 0, na.rm = TRUE)
+          summary_row$n_deg_down <- sum(dge_filt$avg_log2FC < 0, na.rm = TRUE)
+          summary_row$n_deg_total <- nrow(dge_filt)
+          
+          cat("  ✓ Found", nrow(dge_filt), "DEGs (", summary_row$n_deg_up, 
+              "up,", summary_row$n_deg_down, "down)\n")
+          
+          dge_file <- file.path(ct_dge_dir, paste0("DGE_", comparison_name, ".csv"))
+          write.csv(dge_filt, dge_file, row.names = FALSE)
+          
+          # ────────────────────────────────────────────────────────────
+          # ORA ANALYSIS
+          # ────────────────────────────────────────────────────────────
+          
+          cat("  Running ORA...\n")
+          
+          up_genes <- dge %>%
+            dplyr::filter(!!sym(pval_col) < pval_threshold_ora & avg_log2FC > 0) %>%
+            dplyr::pull(gene)
+          
+          down_genes <- dge %>%
+            dplyr::filter(!!sym(pval_col) < pval_threshold_ora & avg_log2FC < 0) %>%
+            dplyr::pull(gene)
+          
+          # ORA UP
+          if (length(up_genes) >= 5) {
+            cat("    Running ORA for", length(up_genes), "upregulated genes...\n")
+            tryCatch({
+              ora_up <- gost(
+                query = up_genes,
+                organism = organism,
+                significant = TRUE,
+                user_threshold = pval_threshold_ora,
+                correction_method = "fdr",
+                domain_scope = "annotated",
+                sources = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC"),
+                evcodes = TRUE
+              )
+              
+              if (!is.null(ora_up) && !is.null(ora_up$result)) {
+                ora_up_df <- as.data.frame(ora_up$result)
+                
+                if ("p_value" %in% names(ora_up_df)) {
+                  names(ora_up_df)[names(ora_up_df) == "p_value"] <- "FDR"
+                }
+                
+                all_cols <- names(ora_up_df)
+                cols_to_drop <- c("parents", "source_order", "effective_domain_size", 
+                                  "query", "precision", "recall")
+                cols_to_drop <- cols_to_drop[cols_to_drop %in% all_cols]
+                if (length(cols_to_drop) > 0) {
+                  ora_up_df <- ora_up_df[, !names(ora_up_df) %in% cols_to_drop]
+                }
+                
+                ora_up_df$comparison <- comparison_name
+                ora_up_df$cell_type <- current_celltype
+                ora_up_df$direction <- "UP"
+                ora_up_df$n_input_genes <- length(up_genes)
+                
+                ora_file <- file.path(ct_ora_dir, "UP", paste0("ORA_UP_", comparison_name, ".csv"))
+                dir.create(dirname(ora_file), recursive = TRUE, showWarnings = FALSE)
+                write.csv(ora_up_df, ora_file, row.names = FALSE)
+                
+                summary_row$n_ora_up <- nrow(ora_up_df)
+                cat("    ✓ UP:", nrow(ora_up_df), "enriched terms\n")
+                
+                rm(ora_up, ora_up_df)
+                gc(verbose = FALSE)
+              } else {
+                cat("    - No enriched terms (UP)\n")
+              }
+            }, error = function(e) {
+              cat("    ⚠ ORA UP error:", e$message, "\n")
+            })
+          } else {
+            cat("    ⚠ Too few UP genes (", length(up_genes), ")\n", sep = "")
+          }
+          
+          # ORA DOWN
+          if (length(down_genes) >= 5) {
+            cat("    Running ORA for", length(down_genes), "downregulated genes...\n")
+            tryCatch({
+              ora_down <- gost(
+                query = down_genes,
+                organism = organism,
+                significant = TRUE,
+                user_threshold = pval_threshold_ora,
+                correction_method = "fdr",
+                domain_scope = "annotated",
+                sources = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC"),
+                evcodes = TRUE
+              )
+              
+              if (!is.null(ora_down) && !is.null(ora_down$result)) {
+                ora_down_df <- as.data.frame(ora_down$result)
+                
+                if ("p_value" %in% names(ora_down_df)) {
+                  names(ora_down_df)[names(ora_down_df) == "p_value"] <- "FDR"
+                }
+                
+                all_cols <- names(ora_down_df)
+                cols_to_drop <- c("parents", "source_order", "effective_domain_size", 
+                                  "query", "precision", "recall")
+                cols_to_drop <- cols_to_drop[cols_to_drop %in% all_cols]
+                if (length(cols_to_drop) > 0) {
+                  ora_down_df <- ora_down_df[, !names(ora_down_df) %in% cols_to_drop]
+                }
+                
+                ora_down_df$comparison <- comparison_name
+                ora_down_df$cell_type <- current_celltype
+                ora_down_df$direction <- "DOWN"
+                ora_down_df$n_input_genes <- length(down_genes)
+                
+                ora_file <- file.path(ct_ora_dir, "DOWN", paste0("ORA_DOWN_", comparison_name, ".csv"))
+                dir.create(dirname(ora_file), recursive = TRUE, showWarnings = FALSE)
+                write.csv(ora_down_df, ora_file, row.names = FALSE)
+                
+                summary_row$n_ora_down <- nrow(ora_down_df)
+                cat("    ✓ DOWN:", nrow(ora_down_df), "enriched terms\n")
+                
+                rm(ora_down, ora_down_df)
+                gc(verbose = FALSE)
+              } else {
+                cat("    - No enriched terms (DOWN)\n")
+              }
+            }, error = function(e) {
+              cat("    ⚠ ORA DOWN error:", e$message, "\n")
+            })
+          } else {
+            cat("    ⚠ Too few DOWN genes (", length(down_genes), ")\n", sep = "")
+          }
+          
+          summary_row$status <- "completed"
+          cat("  ✓ Comparison completed\n")
+          
+          rm(dge, dge_filt, comp_obj, expr_data)
+          
+        }, error = function(e) {
+          cat("  ✗ ERROR:", e$message, "\n")
+          summary_row$status <- paste0("error: ", substr(e$message, 1, 100))
+        })
+        
+        ct_summary <- rbind(ct_summary, summary_row)
+        
+      } # end inner loop
+      
+      ct_summary_file <- file.path(ct_output_dir, paste0("SUMMARY_", clean_ct_name, ".csv"))
+      write.csv(ct_summary, ct_summary_file, row.names = FALSE)
+      
+      cat("\n✓ Cell type", current_celltype, "completed\n")
+      cat("  Summary:", ct_summary_file, "\n")
+      
+      master_summary <- rbind(master_summary, ct_summary)
+      write.csv(master_summary, master_summary_file, row.names = FALSE)
+      
+      rm(celltype_subset)
+      gc(verbose = FALSE)
+      
+    }, error = function(e) {
+      cat("✗ ERROR processing", current_celltype, ":", e$message, "\n")
+    })
+    
+  } # end outer loop
+  
+  # ══════════════════════════════════════════════════════════════════════════
+  # FINAL SUMMARY
+  # ══════════════════════════════════════════════════════════════════════════
+  
+  cat("\n\n")
+  cat("████████████████████████████████████████████████████████████████\n")
+  cat("ANALYSIS COMPLETE\n")
+  cat("████████████████████████████████████████████████████████████████\n\n")
+  
+  cat("Results:", output_base_dir, "\n")
+  cat("Master summary:", master_summary_file, "\n\n")
+  
+  n_total <- nrow(master_summary)
+  n_completed <- sum(master_summary$status == "completed", na.rm = TRUE)
+  n_failed <- sum(grepl("error", master_summary$status), na.rm = TRUE)
+  n_skipped <- sum(grepl("skipped", master_summary$status), na.rm = TRUE)
+  
+  cat("Total comparisons:", n_total, "\n")
+  cat("  Completed:", n_completed, "\n")
+  cat("  Failed:", n_failed, "\n")
+  cat("  Skipped:", n_skipped, "\n\n")
+  
+  cat("Results by cell type:\n")
+  ct_summary_table <- master_summary %>%
+    dplyr::group_by(cell_type) %>%
+    dplyr::summarise(
+      n_comparisons = dplyr::n(),
+      n_completed = sum(status == "completed"),
+      total_degs = sum(n_deg_total),
+      .groups = "drop"
+    ) %>%
+    dplyr::arrange(dplyr::desc(total_degs))
+  
+  print(ct_summary_table)
+  
+  return(list(
+    summary = master_summary,
+    summary_by_celltype = ct_summary_table,
+    output_dir = output_base_dir,
+    parameters = list(
+      cluster_column = cluster_column,
+      min_cells = min_cells,
+      min_pct = min_pct,
+      logfc_threshold = logfc_threshold,
+      pval_threshold_dge = pval_threshold_dge,
+      pval_threshold_ora = pval_threshold_ora,
+      organism = organism,
+      test_use = test_use,
+      max_cells_per_group = max_cells_per_group,
+      random_seed = random_seed,
+      use_adjusted_pval = use_adjusted_pval
+    )
+  ))
+}
+
+# ══════════════════════════════════════════════════════════════════════════════
+# USAGE EXAMPLES
+# ══════════════════════════════════════════════════════════════════════════════
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Example 1: Analyze ALL cell types (RECOMMENDED)
+# ──────────────────────────────────────────────────────────────────────────────
+# Moderate (likely fine):
+library(future)
+plan("multisession", workers = 8)
+gc()
+gc(full = TRUE)
+
+results_all_celltypes <- run_celltype_pairwise_dge_ora(
+  seurat_obj = merged_filt,
+  output_base_dir = "F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/Dataout/Pairwise_By_CellType_correct_direction_KDnylike",
+  cluster_column = "cell_type_KNDy_like",
+  cell_types = NULL,              # NULL = analyze all cell types
+  min_cells = 10,                 # Min 20 cells per treatment per cell type
+  min_pct = 0.1,                  # Gene in 10% of cells
+  logfc_threshold = 0,            # 
+  pval_threshold_dge = 1,         # Set to 0 to test all genes
+  pval_threshold_ora = 0.2,       # Use genes with FDR < 0.1 for ORA
+  test_use = "wilcox",            # Wilcoxon test
+  max_cells_per_group = 500000,   # Downsample if > 10k cells per group
+  random_seed = 12345             # For reproducibility
+)
+
+# Color scheme (unchanged)
+nature_colors <- c(
+  "AGRP+ Neurons (ARC)"            = "#8B4513",  # Saddle brown
+  "POMC+ Neurons (ARC)"            = "#DC143C",  # Crimson
+  "Magnocellular Neurons (PVN/SON)"= "#4169E1",  # Royal blue
+  "Orexin/MCH Neurons (LHA)"       = "#20B2AA",  # Light sea green
+  "MCH Neurons (LHA)"              = "#00CED1",  # Dark turquoise
+  "Glutamatergic Neurons"          = "#696969",  # Dim gray
+  "GABAergic Neurons"              = "#2F4F4F",  # Dark slate gray
+  "CCK+ Neurons"                   = "#FFD700",  # Gold
+  "Parvalbumin+ Interneurons"      = "#9370DB",  # Medium purple
+  "Astrocytes"                     = "#FF8C00",  # Dark orange
+  "Oligodendrocytes"               = "#9999CC",  # Periwinkle
+  "Oligodendrocyte Precursors"     = "#87CEEB",  # Sky blue
+  "Microglia"                      = "#5F9EA0",  # Cadet blue
+  "Endothelial Cells"              = "#32CD32",  # Lime green
+  "Ependymal Cells"                = "#6B8E23",  # Olive drab
+  "Choroid Plexus Epithelial"      = "#8FBC8F",  # Dark sea green
+  "Tac2+/Pdyn+ neurons (KNDy-like)"= "#000000"   # New color for KNDy-like
+)
+
+# New plot by KNDy-like column (same palette, including KNDy entry)
+DimPlot(
+  merged_filt,
+  group.by   = "cell_type_KNDy_like",
+  cols       = nature_colors,
+  label      = FALSE,
+  repel      = TRUE,
+  label.size = 2.5,
+  raster     = TRUE
+)
+
+# =============================================================================
+# COLOR SCHEME (INCLUDING KNDy-LIKE)
+# =============================================================================
+
+nature_colors <- c(
+  "AGRP+ Neurons (ARC)"             = "#8B4513",
+  "POMC+ Neurons (ARC)"             = "#DC143C",
+  "Magnocellular Neurons (PVN/SON)" = "#4169E1",
+  "Orexin/MCH Neurons (LHA)"        = "#20B2AA",
+  "MCH Neurons (LHA)"               = "#00CED1",
+  "Glutamatergic Neurons"           = "#696969",
+  "GABAergic Neurons"               = "#2F4F4F",
+  "CCK+ Neurons"                    = "#FFD700",
+  "Parvalbumin+ Interneurons"       = "#9370DB",
+  "Astrocytes"                      = "#FF8C00",
+  "Oligodendrocytes"                = "#9999CC",
+  "Oligodendrocyte Precursors"      = "#87CEEB",
+  "Microglia"                       = "#5F9EA0",
+  "Endothelial Cells"               = "#32CD32",
+  "Ependymal Cells"                 = "#6B8E23",
+  "Choroid Plexus Epithelial"       = "#8FBC8F",
+  "Tac2+/Pdyn+ neurons (KNDy-like)" = "#000000"
+)
+
+# =============================================================================
+# PART 1: KNDy-LIKE CELL DISTRIBUTION ACROSS MICE AND GROUPS
+# =============================================================================
+
+cat("\n")
+cat("╔════════════════════════════════════════════════════════════════════╗\n")
+cat("║   PART 1: KNDy-LIKE CELL DISTRIBUTION VISUALIZATION               ║\n")
+cat("╚════════════════════════════════════════════════════════════════════╝\n\n")
+
+# -----------------------------------------------------------------------------
+# 1A. Cell counts by mouse (cell_type_KNDy_like)
+# -----------------------------------------------------------------------------
+# Define treatment order explicitly
+treatment_order <- c("ctrl", "E2", "DHT", "DHT+E2")  # <-- edit to your groups
+
+
+cat("→ Creating cell distribution by mouse (cell_type_KNDy_like)...\n")
+
+cell_counts_mouse_kndy <- merged_filt@meta.data %>%
+  group_by(mouse_id, treatment, cell_type_KNDy_like) %>%
+  summarise(count = n(), .groups = "drop") %>%
+  group_by(mouse_id, treatment) %>%
+  mutate(percentage = count / sum(count) * 100) %>%
+  ungroup() %>%
+  mutate(mouse_label = paste0(mouse_id, "\n(", treatment, ")"))
+
+mouse_order_df_kndy <- cell_counts_mouse_kndy %>%
+  select(mouse_id, treatment, mouse_label) %>%
+  distinct() %>%
+  mutate(treatment = factor(treatment, levels = treatment_order)) %>%
+  arrange(treatment, mouse_id)
+
+mouse_label_levels_kndy <- mouse_order_df_kndy$mouse_label
+
+cell_counts_mouse_kndy <- cell_counts_mouse_kndy %>%
+  mutate(mouse_label = factor(mouse_label, levels = mouse_label_levels_kndy))
+
+# Stacked bar plot - absolute counts
+p1_abs_kndy <- ggplot(cell_counts_mouse_kndy,
+                      aes(x = mouse_label, y = count, fill = cell_type_KNDy_like)) +
+  geom_bar(stat = "identity", width = 0.7) +
+  scale_fill_manual(values = nature_colors) +
+  labs(title = "KNDy-like Cell Distribution Across Mice (Absolute Counts)",
+       x = "Mouse ID (Treatment Group)",
+       y = "Number of Cells",
+       fill = "Cell Type (KNDy-like)") +
+  theme_classic(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1),
+        legend.position = "right",
+        legend.text = element_text(size = 9),
+        plot.title = element_text(face = "bold", hjust = 0.5))
+
+# Stacked bar plot - percentages
+p1_pct_kndy <- ggplot(cell_counts_mouse_kndy,
+                      aes(x = mouse_label, y = percentage, fill = cell_type_KNDy_like)) +
+  geom_bar(stat = "identity", width = 0.7) +
+  scale_fill_manual(values = nature_colors) +
+  labs(title = "KNDy-like Cell Distribution Across Mice (Percentage)",
+       x = "Mouse ID (Treatment Group)",
+       y = "Percentage (%)",
+       fill = "Cell Type (KNDy-like)") +
+  theme_classic(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1),
+        legend.position = "right",
+        legend.text = element_text(size = 9),
+        plot.title = element_text(face = "bold", hjust = 0.5))
+
+cat("  ✓ Mouse distribution (cell_type_KNDy_like) plots created\n\n")
+
+# -----------------------------------------------------------------------------
+# 1B. Cell counts by treatment group (cell_type_KNDy_like)
+# -----------------------------------------------------------------------------
+
+cat("→ Creating cell distribution by treatment group (cell_type_KNDy_like)...\n")
+
+cell_counts_group_kndy <- merged_filt@meta.data %>%
+  group_by(treatment, cell_type_KNDy_like) %>%
+  summarise(count = n(), .groups = "drop") %>%
+  group_by(treatment) %>%
+  mutate(percentage = count / sum(count) * 100) %>%
+  ungroup() %>%
+  mutate(treatment = factor(treatment, levels = treatment_order))
+
+# Stacked bar plot - absolute counts
+p2_abs_kndy <- ggplot(cell_counts_group_kndy,
+                      aes(x = treatment, y = count, fill = cell_type_KNDy_like)) +
+  geom_bar(stat = "identity", width = 0.6) +
+  scale_fill_manual(values = nature_colors) +
+  labs(title = "KNDy-like Cell Distribution Across Treatment Groups (Absolute Counts)",
+       x = "Treatment Group",
+       y = "Number of Cells",
+       fill = "Cell Type (KNDy-like)") +
+  theme_classic(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 0, hjust = 0.5, size = 11),
+        legend.position = "right",
+        legend.text = element_text(size = 9),
+        plot.title = element_text(face = "bold", hjust = 0.5))
+
+# Stacked bar plot - percentages
+p2_pct_kndy <- ggplot(cell_counts_group_kndy,
+                      aes(x = treatment, y = percentage, fill = cell_type_KNDy_like)) +
+  geom_bar(stat = "identity", width = 0.6) +
+  scale_fill_manual(values = nature_colors) +
+  labs(title = "KNDy-like Cell Distribution Across Treatment Groups (Percentage)",
+       x = "Treatment Group",
+       y = "Percentage (%)",
+       fill = "Cell Type (KNDy-like)") +
+  theme_classic(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 0, hjust = 0.5, size = 11),
+        legend.position = "right",
+        legend.text = element_text(size = 9),
+        plot.title = element_text(face = "bold", hjust = 0.5))
+
+cat("  ✓ Treatment group distribution (cell_type_KNDy_like) plots created\n\n")
+
+# -----------------------------------------------------------------------------
+# 1C. Heatmap of KNDy-like cell type proportions
+# -----------------------------------------------------------------------------
+
+cat("→ Creating proportion heatmap (cell_type_KNDy_like)...\n")
+
+prop_matrix_kndy <- cell_counts_mouse_kndy %>%
+  select(mouse_label, cell_type_KNDy_like, percentage) %>%
+  distinct() %>%
+  pivot_wider(names_from = cell_type_KNDy_like,
+              values_from = percentage,
+              values_fill = 0)
+
+prop_mat_kndy <- as.matrix(prop_matrix_kndy[ , -1])
+rownames(prop_mat_kndy) <- as.character(prop_matrix_kndy$mouse_label)
+
+library(pheatmap)
+
+pheatmap(t(prop_mat_kndy),
+         color = colorRampPalette(c("white", "red"))(100),
+         cluster_rows = FALSE,
+         cluster_cols = FALSE,
+         display_numbers = TRUE,
+         number_format = "%.1f",
+         fontsize = 10,
+         fontsize_number = 8,
+         main = "KNDy-like Cell Type Proportions Across Mice (%)")
+
+cat("  ✓ Heatmap (cell_type_KNDy_like) created\n\n")
+
+
+# =============================================================================
+# COMPLETE WORKING CODE - PLOTS ALL SELECTED PATHWAYS (UP REGULATION)
+# =============================================================================
+merged_filt <- qread(r"(F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/objects/merged_filt_KNDy_reclassified.qs)")
+
+# =============================================================================
+# COMPLETE SANKEY ANALYSIS - GABAERGIC NEURONS
+# =============================================================================
+
+library(tidyxl)
+library(dplyr)
+library(purrr)
+library(readr)
+library(ggalluvial)
+library(ggplot2)
+library(cowplot)
+library(scales)
+
+# ─────────────────────────────────────────────────────────────────────────────
+# GABAERGIC - DOWN REGULATION
+# ─────────────────────────────────────────────────────────────────────────────
+
+# STEP 1: Extract highlighted pathways from Excel
+base_dir_gaba_down <- r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\old_analysis_NO_KDny\GABAergic_Neurons\ORA\DOWN)"
+
+ora_xlsx_files_gaba_down <- c(
+  file.path(base_dir_gaba_down, "ORA_DOWN_E2_vs_ctrl.xlsx"),
+  file.path(base_dir_gaba_down, "ORA_DOWN_DHT+E2_vs_E2.xlsx")
+)
+
+get_highlighted_terms <- function(xlsx_path, term_name_col = 8) {
+  cells   <- tidyxl::xlsx_cells(xlsx_path, sheets = 1)
+  formats <- tidyxl::xlsx_formats(xlsx_path)
+  
+  rgb_vec <- sapply(formats$local$fill$patternFill$fgColor$rgb, function(x) {
+    if (is.null(x) || is.na(x)) return(NA_character_)
+    as.character(x)
+  }, USE.NAMES = FALSE)
+  
+  cells %>%
+    filter(
+      col == term_name_col,
+      !is_blank,
+      !is.na(local_format_id)
+    ) %>%
+    mutate(rgb = rgb_vec[local_format_id]) %>%
+    filter(!is.na(rgb)) %>%
+    pull(character) %>%
+    unique()
+}
+
+highlighted_by_file_gaba_down <- map(
+  ora_xlsx_files_gaba_down,
+  ~ get_highlighted_terms(.x, term_name_col = 8)
+)
+
+my_pathways_raw_gaba_down <- unique(unlist(highlighted_by_file_gaba_down))
+cat("GABAergic DOWN - All highlighted pathways:\n")
+print(my_pathways_raw_gaba_down)
+
+# STEP 2: Clean pathway names
+nukefix <- function(x) {
+  x <- gsub("β", "b", x)
+  x <- trimws(x)
+  x <- iconv(x, to = "ASCII//TRANSLIT")
+  x <- tolower(x)
+  x <- gsub("\\s+", " ", x)
+  x
+}
+
+# STEP 3: Define pathway groups
+pathway_color_groups_gaba_down <- list(
+  Synaptic = c(
+    "trans-synaptic signaling"
+  ),
+  Glutamatergic = c(
+    "L-glutamate transmembrane transport",
+    "glutamatergic synapse",
+    "Glutamatergic synapse",
+    "glutamate receptor signaling pathway",
+    "AMPA glutamate receptor clustering"
+  ),
+  Vasculogenesis = c(
+    "negative regulation of vasculogenesis"
+  ),
+  Metabolism = c(
+    "oxidative phosphorylation"
+  )
+)
+
+group_colors_gaba_down <- c(
+  Synaptic       = "#E69F00",   # Matte amber/gold
+  Glutamatergic  = "#D55E00",   # Matte vermillion
+  Vasculogenesis = "#009E73",   # Matte green
+  Metabolism     = "#56B4E9"    # Matte sky blue
+)
+
+# Build pathway colors and ordered list
+my_pathway_colors_gaba_down <- character()
+my_pathways_ordered_gaba_down <- character()
+
+for (group_name in names(pathway_color_groups_gaba_down)) {
+  for (pw in pathway_color_groups_gaba_down[[group_name]]) {
+    my_pathway_colors_gaba_down[pw] <- group_colors_gaba_down[group_name]
+    my_pathways_ordered_gaba_down <- c(my_pathways_ordered_gaba_down, pw)
+  }
+}
+
+my_pathways_clean_gaba_down <- unique(nukefix(my_pathways_raw_gaba_down))
+my_pathways_gaba_down <- my_pathways_ordered_gaba_down[nukefix(my_pathways_ordered_gaba_down) %in% my_pathways_clean_gaba_down]
+
+cat("\nGABAergic DOWN - Final pathways:\n")
+print(my_pathways_gaba_down)
+
+# STEP 4: Sankey function
+make_sankey_plot <- function(my_comparison_colors, my_pathway_colors, my_ora_dir, my_pathways, comp_files) {
+  
+  nukefix <- function(x) {
+    x <- gsub("β", "b", x)
+    x <- trimws(x)
+    x <- iconv(x, to = "ASCII//TRANSLIT")
+    x <- tolower(x)
+    x <- gsub("\\s+", " ", x)
+    x
+  }
+  
+  # *** ADD THIS LINE: Remove case-insensitive duplicates ***
+  my_pathways <- my_pathways[!duplicated(nukefix(my_pathways))]
+  # *** END ADDITION ***
+  
+  cat("\n════════════════════════════════════════════════════════════════\n")
+  cat("Reading files:\n"); print(comp_files)
+  cat("\nPathways:\n"); print(my_pathways)
+  cat("════════════════════════════════════════════════════════════════\n\n")
+  
+  all_links <- list()
+  
+  for (fname in comp_files) {
+    comp <- gsub("\\.csv$", "", fname)
+    fpath <- file.path(my_ora_dir, fname)
+    
+    cat("Processing:", fname, "\n")
+    
+    if (!file.exists(fpath)) {
+      warning("File not found: ", fpath)
+      for (p in my_pathways) {
+        all_links[[length(all_links)+1]] <- data.frame(
+          Comparison = comp, Pathway = nukefix(p), Value = 0.01, stringsAsFactors = FALSE
+        )
+      }
+      next
+    }
+    
+    df <- read_csv(fpath, show_col_types = FALSE)
+    
+    if (!"term_name" %in% colnames(df)) {
+      warning("No 'term_name' column in ", fname)
+      for (p in my_pathways) {
+        all_links[[length(all_links)+1]] <- data.frame(
+          Comparison = comp, Pathway = nukefix(p), Value = 0.01, stringsAsFactors = FALSE
+        )
+      }
+      next
+    }
+    
+    fdr_col <- if ("FDR" %in% colnames(df)) "FDR"
+    else if ("hypergeometric.FDR" %in% colnames(df)) "hypergeometric.FDR"
+    else if ("hypergeometric FDR" %in% colnames(df)) "hypergeometric FDR"
+    else NA
+    
+    if (is.na(fdr_col)) {
+      warning("No FDR column found in ", fname)
+      for (p in my_pathways) {
+        all_links[[length(all_links)+1]] <- data.frame(
+          Comparison = comp, Pathway = nukefix(p), Value = 0.01, stringsAsFactors = FALSE
+        )
+      }
+      next
+    }
+    
+    df <- df %>% filter(!is.na(.data[[fdr_col]]), !is.na(term_name))
+    df$Pathway <- nukefix(df$term_name)
+    
+    for (p in my_pathways) {
+      pw <- nukefix(p)
+      match_row <- df[df$Pathway == pw, ]
+      
+      if (nrow(match_row) == 0) {
+        cat("  ⚠ '", p, "' NOT FOUND\n", sep = "")
+        all_links[[length(all_links)+1]] <- data.frame(
+          Comparison = comp, Pathway = pw, Value = 0.01, stringsAsFactors = FALSE
+        )
+      } else {
+        fdr_val <- match_row[[fdr_col]][1]
+        cat("  ✓ '", p, "' FOUND (FDR = ", sprintf("%.4f", fdr_val), ")\n", sep = "")
+        all_links[[length(all_links)+1]] <- data.frame(
+          Comparison = comp, Pathway = pw, Value = -log10(fdr_val) + 1, stringsAsFactors = FALSE
+        )
+      }
+    }
+    cat("\n")
+  }
+  
+  sankey_df <- dplyr::bind_rows(all_links)
+  sankey_df$Comparison <- factor(sankey_df$Comparison, levels = names(my_comparison_colors))
+  sankey_df$Pathway <- factor(sankey_df$Pathway, levels = nukefix(my_pathways))
+  
+  cat("Total links:", nrow(sankey_df), "\n\n")
+  
+  if (nrow(sankey_df) == 0) stop("No data to plot.\n")
+  
+  p_main <- ggplot(sankey_df, aes(axis1 = Comparison, axis2 = Pathway, y = Value)) +
+    geom_alluvium(aes(fill = Comparison), width = 1/12, alpha = 0.8) +
+    geom_stratum(aes(fill = after_stat(stratum)), width = 1/8, color = "grey") +
+    geom_text(stat = "stratum", aes(label = after_stat(stratum)), size = 3.5) +
+    scale_x_discrete(limits = c("Comparison", "Pathway"), expand = c(.1, .1)) +
+    scale_fill_manual(values = c(my_comparison_colors, my_pathway_colors), breaks = names(my_comparison_colors)) +
+    theme_minimal(base_size = 16) +
+    theme(axis.text.y = element_blank(), axis.ticks = element_blank(), panel.grid = element_blank(),
+          axis.text.x = element_text(size = 14, face = "bold"))
+  
+  fdr_values <- sankey_df$Value[sankey_df$Value > 0.1]
+  legend_vals <- sort(unique(pretty(fdr_values, n = 5)[pretty(fdr_values, n = 5) > 0]), decreasing = TRUE)
+  
+  rescale_size <- function(x, to = c(3, 10)) {
+    rng <- range(x, na.rm = TRUE)
+    scales::rescale(x, to = to, from = rng)
+  }
+  
+  dot_sizes <- rescale_size(legend_vals, to = c(3, 10))
+  legend_df <- data.frame(
+    x = 1, y = seq(50, 38, length.out = length(dot_sizes)),
+    y_label = seq(50, 38, length.out = length(dot_sizes)),
+    size = dot_sizes, label = paste0("-log10(FDR)+1 = ", sprintf("%.2f", legend_vals))
+  )
+  
+  p_legend <- ggplot(legend_df) +
+    geom_point(aes(x = x, y = y, size = size), shape = 21, fill = "steelblue", color = "black", stroke = 0.25) +
+    geom_text(aes(x = x + 0.4, y = y_label, label = label), hjust = 0, vjust = 0.5, size = 4) +
+    theme_void() + coord_cartesian(clip = "off") + scale_size_identity() +
+    scale_x_continuous(limits = c(0.9, 2.5), expand = c(0, 0)) +
+    scale_y_continuous(limits = c(0, 110), expand = c(0, 0)) +
+    theme(plot.margin = margin(5, 20, 5, 5))
+  
+  cowplot::plot_grid(p_main, p_legend, rel_widths = c(4.2, 1.2), nrow = 1, axis = "none", align = "none")
+}
+
+# STEP 5: Run GABAergic DOWN
+my_comparison_colors_gaba_down <- c(
+  "ORA_DOWN_E2_vs_ctrl"   = "#C2185B",
+  "ORA_DOWN_DHT+E2_vs_E2" = "#1976D2"
+)
+
+comp_files_gaba_down <- c(
+  "ORA_DOWN_E2_vs_ctrl.csv",
+  "ORA_DOWN_DHT+E2_vs_E2.csv"
+)
+
+cat("\n\n╔════════════════════════════════════════════════════════════════╗\n")
+cat("║          GABAERGIC NEURONS - DOWN REGULATION                  ║\n")
+cat("╚════════════════════════════════════════════════════════════════╝\n")
+
+p_gaba_down <- make_sankey_plot(
+  my_comparison_colors = my_comparison_colors_gaba_down,
+  my_pathway_colors = my_pathway_colors_gaba_down,
+  my_ora_dir = r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\Dataout\Pairwise_By_CellType_correct_direction_KDnylike\GABAergic_Neurons\ORA\DOWN)",
+  my_pathways = my_pathways_gaba_down,
+  comp_files = comp_files_gaba_down
+)
+
+print(p_gaba_down)
+
+# ─────────────────────────────────────────────────────────────────────────────
+# GABAERGIC - UP REGULATION
+# ─────────────────────────────────────────────────────────────────────────────
+
+base_dir_gaba_up <- r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\old_analysis_NO_KDny\GABAergic_Neurons\ORA\UP)"
+
+ora_xlsx_files_gaba_up <- c(
+  file.path(base_dir_gaba_up, "ORA_UP_E2_vs_ctrl.xlsx"),
+  file.path(base_dir_gaba_up, "ORA_UP_DHT+E2_vs_E2.xlsx")
+)
+
+highlighted_by_file_gaba_up <- map(ora_xlsx_files_gaba_up, ~ get_highlighted_terms(.x, term_name_col = 8))
+my_pathways_raw_gaba_up <- unique(unlist(highlighted_by_file_gaba_up))
+
+cat("\n\nGABAergic UP - All highlighted pathways:\n")
+print(my_pathways_raw_gaba_up)
+
+pathway_color_groups_gaba_up <- list(
+  Synaptic = c(
+    "synaptic signaling",
+    "synapse organization"
+  ),
+  Glutamatergic = c(
+    "l-glutamate import across plasma membrane",
+    "glutamatergic synapse",
+    "Glutamatergic synapse",
+    "glutamate:sodium symporter activity",
+    "astrocytic glutamate-glutamine uptake and metabolism",
+    "unblocking of nmda receptors, glutamate binding and activation"
+  ),
+  GABAergic = c(
+    "synaptic transmission, gabaergic",
+    "regulation of synaptic transmission, gabaergic",
+    "gamma-aminobutyric acid signaling pathway",
+    "gaba-ergic synapse",
+    "gaba synthesis, release, reuptake and degradation"
+  ),
+  Metabolism = c(
+    "oxidative phosphorylation",
+    "atp synthesis coupled electron transport",
+    "electron transport chain",
+    "nadh metabolic process",
+    "canonical glycolysis",
+    "tricarboxylic acid cycle"
+  ),
+  Vesicle = c(
+    "vesicle-mediated transport in synapse"
+  ),
+  Astrocyte = c(
+    "glial cell projection",
+    "astrocyte projection"
+  )
+)
+
+group_colors_gaba_up <- c(
+  Synaptic      = "#E69F00",   # Matte amber
+  Glutamatergic = "#D55E00",   # Matte vermillion
+  GABAergic     = "#0072B2",   # Matte blue
+  Metabolism    = "#009E73",   # Matte teal
+  Vesicle       = "#CC79A7",   # Matte rose
+  Astrocyte     = "#56B4E9"    # Matte sky blue
+)
+
+
+my_pathway_colors_gaba_up <- character()
+my_pathways_ordered_gaba_up <- character()
+
+for (group_name in names(pathway_color_groups_gaba_up)) {
+  for (pw in pathway_color_groups_gaba_up[[group_name]]) {
+    my_pathway_colors_gaba_up[pw] <- group_colors_gaba_up[group_name]
+    my_pathways_ordered_gaba_up <- c(my_pathways_ordered_gaba_up, pw)
+  }
+}
+
+my_pathways_clean_gaba_up <- unique(nukefix(my_pathways_raw_gaba_up))
+my_pathways_gaba_up <- my_pathways_ordered_gaba_up[nukefix(my_pathways_ordered_gaba_up) %in% my_pathways_clean_gaba_up]
+
+cat("\nGABAergic UP - Final pathways:\n")
+print(my_pathways_gaba_up)
+
+my_comparison_colors_gaba_up <- c(
+  "ORA_UP_E2_vs_ctrl"   = "#C2185B",
+  "ORA_UP_DHT+E2_vs_E2" = "#1976D2"
+)
+
+comp_files_gaba_up <- c(
+  "ORA_UP_E2_vs_ctrl.csv",
+  "ORA_UP_DHT+E2_vs_E2.csv"
+)
+
+cat("\n\n╔════════════════════════════════════════════════════════════════╗\n")
+cat("║          GABAERGIC NEURONS - UP REGULATION                    ║\n")
+cat("╚════════════════════════════════════════════════════════════════╝\n")
+
+p_gaba_up <- make_sankey_plot(
+  my_comparison_colors = my_comparison_colors_gaba_up,
+  my_pathway_colors = my_pathway_colors_gaba_up,
+  my_ora_dir = r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\Dataout\Pairwise_By_CellType_correct_direction_KDnylike\GABAergic_Neurons\ORA\UP)",
+  my_pathways = my_pathways_gaba_up,
+  comp_files = comp_files_gaba_up
+)
+
+print(p_gaba_up)
+
+# =============================================================================
+# COMPLETE SANKEY ANALYSIS - GLUTAMATERGIC NEURONS
+# =============================================================================
+
+# ─────────────────────────────────────────────────────────────────────────────
+# GLUTAMATERGIC - DOWN REGULATION
+# ─────────────────────────────────────────────────────────────────────────────
+
+base_dir_glut_down <- r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\old_analysis_NO_KDny\Glutamatergic_Neurons\ORA\DOWN)"
+
+ora_xlsx_files_glut_down <- c(
+  file.path(base_dir_glut_down, "ORA_DOWN_E2_vs_ctrl.xlsx"),
+  file.path(base_dir_glut_down, "ORA_DOWN_DHT+E2_vs_E2.xlsx")
+)
+
+highlighted_by_file_glut_down <- map(ora_xlsx_files_glut_down, ~ get_highlighted_terms(.x, term_name_col = 8))
+my_pathways_raw_glut_down <- unique(unlist(highlighted_by_file_glut_down))
+
+cat("\n\nGlutamatergic DOWN - All highlighted pathways:\n")
+print(my_pathways_raw_glut_down)
+
+# Define pathway groups for Glutamatergic DOWN
+pathway_color_groups_glut_down <- list(
+  Synaptic = c(
+    "synaptic signaling"
+  ),
+  Glutamatergic = c(
+    "glutamatergic synapse",
+    "ampa glutamate receptor complex",
+    "glutamate receptor binding"
+  ),
+  GABAergic = c(
+    "gaba synthesis, release, reuptake and degradation"
+  ),
+  Metabolism = c(
+    "oxidative phosphorylation",
+    "citrate cycle (tca cycle)"
+  )
+)
+
+group_colors_glut_down <- c(
+  Synaptic      = "#E69F00",   # Matte amber
+  Glutamatergic = "#D55E00",   # Matte vermillion
+  GABAergic     = "#56B4E9",   # Matte sky blue
+  Metabolism    = "#009E73"    # Matte teal
+)
+
+
+my_pathway_colors_glut_down <- character()
+my_pathways_ordered_glut_down <- character()
+
+for (group_name in names(pathway_color_groups_glut_down)) {
+  for (pw in pathway_color_groups_glut_down[[group_name]]) {
+    my_pathway_colors_glut_down[pw] <- group_colors_glut_down[group_name]
+    my_pathways_ordered_glut_down <- c(my_pathways_ordered_glut_down, pw)
+  }
+}
+
+my_pathways_clean_glut_down <- unique(nukefix(my_pathways_raw_glut_down))
+my_pathways_glut_down <- my_pathways_ordered_glut_down[nukefix(my_pathways_ordered_glut_down) %in% my_pathways_clean_glut_down]
+
+cat("\nGlutamatergic DOWN - Final pathways:\n")
+print(my_pathways_glut_down)
+
+my_comparison_colors_glut_down <- c(
+  "ORA_DOWN_E2_vs_ctrl"   = "#C2185B",
+  "ORA_DOWN_DHT+E2_vs_E2" = "#1976D2"
+)
+
+comp_files_glut_down <- c(
+  "ORA_DOWN_E2_vs_ctrl.csv",
+  "ORA_DOWN_DHT+E2_vs_E2.csv"
+)
+
+cat("\n\n╔════════════════════════════════════════════════════════════════╗\n")
+cat("║       GLUTAMATERGIC NEURONS - DOWN REGULATION                 ║\n")
+cat("╚════════════════════════════════════════════════════════════════╝\n")
+
+p_glut_down <- make_sankey_plot(
+  my_comparison_colors = my_comparison_colors_glut_down,
+  my_pathway_colors = my_pathway_colors_glut_down,
+  my_ora_dir = r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\Dataout\Pairwise_By_CellType_correct_direction_KDnylike\Glutamatergic_Neurons\ORA\DOWN)",
+  my_pathways = my_pathways_glut_down,
+  comp_files = comp_files_glut_down
+)
+
+print(p_glut_down)
+
+# ─────────────────────────────────────────────────────────────────────────────
+# GLUTAMATERGIC - UP REGULATION
+# ─────────────────────────────────────────────────────────────────────────────
+
+base_dir_glut_up <- r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\old_analysis_NO_KDny\Glutamatergic_Neurons\ORA\UP)"
+
+ora_xlsx_files_glut_up <- c(
+  file.path(base_dir_glut_up, "ORA_UP_E2_vs_ctrl.xlsx"),
+  file.path(base_dir_glut_up, "ORA_UP_DHT+E2_vs_E2.xlsx")
+)
+
+highlighted_by_file_glut_up <- map(ora_xlsx_files_glut_up, ~ get_highlighted_terms(.x, term_name_col = 8))
+my_pathways_raw_glut_up <- unique(unlist(highlighted_by_file_glut_up))
+
+cat("\n\nGlutamatergic UP - All highlighted pathways:\n")
+print(my_pathways_raw_glut_up)
+
+# Define pathway groups for Glutamatergic UP (update based on your highlighted pathways)
+pathway_color_groups_glut_up <- list(
+  Glutamatergic = c(
+    "synaptic signaling",
+    "l-glutamate import across plasma membrane",
+    "l-glutamate transmembrane transport",
+    "glutamatergic synapse",
+    "glutamate:sodium symporter activity",
+    "l-glutamate transmembrane transporter activity",
+    "astrocytic glutamate-glutamine uptake and metabolism"
+  ),
+  GABAergic = c(
+    "regulation of synaptic transmission, gabaergic",
+    "gamma-aminobutyric acid signaling pathway",
+    "gaba-ergic synapse",
+    "gaba-a receptor complex",
+    "gaba synthesis, release, reuptake and degradation"
+  ),
+  Metabolism = c(
+    "oxidative phosphorylation",
+    "proton motive force-driven atp synthesis",
+    "aerobic respiration",
+    "electron transport chain",
+    "respiratory chain complex iv",
+    "respiratory chain complex i",
+    "atp biosynthetic process",
+    "tricarboxylic acid cycle",
+    "glycolytic process",
+    "glycolysis / gluconeogenesis",
+    "aerobic respiration and respiratory electron transport"
+  ),
+  Vesicle = c(
+    "vesicle-mediated transport in synapse",
+    "vesicle-mediated transport",
+    "synaptic vesicle cycle"
+  ),
+  Development = c(
+    "neurogenesis"
+  )
+)
+
+group_colors_glut_up <- c(
+  Glutamatergic = "#D55E00",
+  GABAergic     = "#0072B2",
+  Metabolism    = "#E69F00",
+  Vesicle       = "#CC79A7",
+  Development   = "#009E73"
+)
+
+my_pathway_colors_glut_up <- character()
+my_pathways_ordered_glut_up <- character()
+
+for (group_name in names(pathway_color_groups_glut_up)) {
+  for (pw in pathway_color_groups_glut_up[[group_name]]) {
+    my_pathway_colors_glut_up[pw] <- group_colors_glut_up[group_name]
+    my_pathways_ordered_glut_up <- c(my_pathways_ordered_glut_up, pw)
+  }
+}
+
+my_pathways_clean_glut_up <- unique(nukefix(my_pathways_raw_glut_up))
+my_pathways_glut_up <- my_pathways_ordered_glut_up[nukefix(my_pathways_ordered_glut_up) %in% my_pathways_clean_glut_up]
+
+cat("\nGlutamatergic UP - Final pathways:\n")
+print(my_pathways_glut_up)
+
+my_comparison_colors_glut_up <- c(
+  "ORA_UP_E2_vs_ctrl"   = "#C2185B",
+  "ORA_UP_DHT+E2_vs_E2" = "#1976D2"
+)
+
+comp_files_glut_up <- c(
+  "ORA_UP_E2_vs_ctrl.csv",
+  "ORA_UP_DHT+E2_vs_E2.csv"
+)
+
+cat("\n\n╔════════════════════════════════════════════════════════════════╗\n")
+cat("║        GLUTAMATERGIC NEURONS - UP REGULATION                  ║\n")
+cat("╚════════════════════════════════════════════════════════════════╝\n")
+
+p_glut_up <- make_sankey_plot(
+  my_comparison_colors = my_comparison_colors_glut_up,
+  my_pathway_colors = my_pathway_colors_glut_up,
+  my_ora_dir = r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\Dataout\Pairwise_By_CellType_correct_direction_KDnylike\Glutamatergic_Neurons\ORA\UP)",
+  my_pathways = my_pathways_glut_up,
+  comp_files = comp_files_glut_up
+)
+
+print(p_glut_up)
+
+cat("\n\n╔════════════════════════════════════════════════════════════════╗\n")
+cat("║                    ALL ANALYSES COMPLETE                      ║\n")
+cat("╚════════════════════════════════════════════════════════════════╝\n\n")
+
+
+
+library(readr)
+library(dplyr)
+library(ggplot2)
+library(ggrepel)
+
+# =============================================================================
+# FUNCTION: SELECT PATHWAY GENES FOR LABELING
+# =============================================================================
+
+select_pathway_genes_for_volcano <- function(
+    dge_dir,
+    ora_dir,
+    dge_filename,      # Now we specify the exact DGE filename
+    ora_comparison,    # The ORA comparison name (for ORA files)
+    my_pathways,
+    n_up = 15,
+    n_down = 15
+) {
+  
+  dge_file <- file.path(dge_dir, dge_filename)
+  if (!file.exists(dge_file)) {
+    stop("DGE file not found: ", dge_file)
+  }
+  dge <- read_csv(dge_file, show_col_types = FALSE)
+  
+  ora_up_file <- file.path(ora_dir, "UP", paste0("ORA_UP_", ora_comparison, ".csv"))
+  if (file.exists(ora_up_file)) {
+    ora_up <- read_csv(ora_up_file, show_col_types = FALSE)
+  } else {
+    ora_up <- data.frame()
+  }
+  
+  ora_down_file <- file.path(ora_dir, "DOWN", paste0("ORA_DOWN_", ora_comparison, ".csv"))
+  if (file.exists(ora_down_file)) {
+    ora_down <- read_csv(ora_down_file, show_col_types = FALSE)
+  } else {
+    ora_down <- data.frame()
+  }
+  
+  nukefix <- function(x) {
+    x <- gsub("β", "b", x)
+    x <- trimws(x)
+    x <- iconv(x, to = "ASCII//TRANSLIT")
+    x <- tolower(x)
+    x <- gsub("\\s+", " ", x)
+    x
+  }
+  
+  my_pathways_clean <- nukefix(my_pathways)
+  
+  if (nrow(ora_up) > 0) {
+    ora_up <- ora_up %>%
+      filter(nukefix(term_name) %in% my_pathways_clean)
+  }
+  
+  if (nrow(ora_down) > 0) {
+    ora_down <- ora_down %>%
+      filter(nukefix(term_name) %in% my_pathways_clean)
+  }
+  
+  pathway_genes_up <- character()
+  if (nrow(ora_up) > 0 && "intersection" %in% colnames(ora_up)) {
+    pathway_genes_up <- unique(unlist(strsplit(ora_up$intersection, ",")))
+    pathway_genes_up <- trimws(pathway_genes_up)
+  }
+  
+  pathway_genes_down <- character()
+  if (nrow(ora_down) > 0 && "intersection" %in% colnames(ora_down)) {
+    pathway_genes_down <- unique(unlist(strsplit(ora_down$intersection, ",")))
+    pathway_genes_down <- trimws(pathway_genes_down)
+  }
+  
+  dge_sig <- dge %>%
+    filter(!is.na(p_val_adj), p_val_adj < 0.05)
+  
+  up_genes <- dge_sig %>%
+    filter(gene %in% pathway_genes_up, avg_log2FC > 0) %>%
+    arrange(desc(abs(avg_log2FC))) %>%
+    head(n_up) %>%
+    pull(gene)
+  
+  down_genes <- dge_sig %>%
+    filter(gene %in% pathway_genes_down, avg_log2FC < 0) %>%
+    arrange(desc(abs(avg_log2FC))) %>%
+    head(n_down) %>%
+    pull(gene)
+  
+  selected_genes <- c(up_genes, down_genes)
+  
+  cat("Selected", length(up_genes), "UP genes and", length(down_genes), "DOWN genes\n")
+  
+  return(selected_genes)
+}
+
+# =============================================================================
+# FUNCTION: CREATE VOLCANO PLOT
+# =============================================================================
+
+make_volcano_with_pathway_genes <- function(
+    dge_file,
+    selected_genes,
+    title = "Volcano Plot",
+    fc_cutoff = 0.25,
+    pval_cutoff = 0.05
+) {
+  
+  dge <- read_csv(dge_file, show_col_types = FALSE)
+  
+  dge <- dge %>%
+    mutate(
+      neg_log10_padj = -log10(p_val_adj),
+      significant = p_val_adj < pval_cutoff,
+      direction = case_when(
+        avg_log2FC > fc_cutoff & significant ~ "Up",
+        avg_log2FC < -fc_cutoff & significant ~ "Down",
+        TRUE ~ "NS"
+      ),
+      label = ifelse(gene %in% selected_genes, gene, NA)
+    )
+  
+  color_map <- c("Up" = "#D55E00", "Down" = "#0072B2", "NS" = "grey70")
+  
+  p <- ggplot(dge, aes(x = avg_log2FC, y = neg_log10_padj)) +
+    geom_point(aes(color = direction), size = 1.5, alpha = 0.6) +
+    scale_color_manual(values = color_map, 
+                       name = "Regulation",
+                       breaks = c("Up", "Down", "NS"),
+                       labels = c("Upregulated", "Downregulated", "Not Significant")) +
+    geom_vline(xintercept = c(-fc_cutoff, fc_cutoff), linetype = "dashed", color = "grey30") +
+    geom_hline(yintercept = -log10(pval_cutoff), linetype = "dashed", color = "grey30") +
+    geom_text_repel(
+      aes(label = label),
+      size = 3.5,
+      box.padding = 0.5,
+      point.padding = 0.3,
+      segment.color = "grey50",
+      segment.size = 0.3,
+      arrow = arrow(length = unit(0.01, "npc"), type = "closed"),
+      max.overlaps = 50,
+      na.rm = TRUE
+    ) +
+    labs(
+      title = title,
+      x = "log2 Fold Change",
+      y = "-log10(Adjusted P-value)"
+    ) +
+    theme_minimal(base_size = 14) +
+    theme(
+      plot.title = element_text(hjust = 0.5, face = "bold"),
+      legend.position = "right",
+      panel.grid.minor = element_blank()
+    )
+  
+  return(p)
+}
+
+# =============================================================================
+# GLUTAMATERGIC NEURONS
+# =============================================================================
+
+glut_dge_dir <- r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\contains_KDnylike\Glutamatergic_Neurons\DGE\wilcox)"
+glut_ora_dir <- r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\contains_KDnylike\Glutamatergic_Neurons\ORA)"
+
+glut_pathways <- unique(c(
+  "synaptic signaling", "chemical synaptic transmission", "neuron projection development",
+  "neurogenesis", "ATP synthesis coupled electron transport", "oxidative phosphorylation",
+  "electron transport chain", "aerobic respiration", "ionotropic glutamate receptor signaling pathway",
+  "glutamate receptor signaling pathway", "glutamatergic synapse",
+  "respiratory chain complex I", "GABA-ergic synapse", "respiratory chain complex IV",
+  "AMPA glutamate receptor complex", "NMDA selective glutamate receptor complex",
+  "glutamate receptor binding", "glutamate-gated receptor activity",
+  "synapse organization", "protein localization to synapse", "glutamatergic postsynaptic density",
+  "glutamate receptor activity", "glutamate-gated calcium ion channel activity",
+  "NMDA glutamate receptor activity", "gamma-aminobutyric acid metabolic process",
+  "gamma-aminobutyric acid transport", "glutamate decarboxylase activity",
+  "cell junction organization", "dendrite development"
+))
+
+# ctrl vs E2 (NOTE: DGE file is ctrl_vs_E2, but ORA files are E2_vs_ctrl)
+glut_genes_E2 <- select_pathway_genes_for_volcano(
+  dge_dir = glut_dge_dir,
+  ora_dir = glut_ora_dir,
+  dge_filename = "DGE_ctrl_vs_E2.csv",
+  ora_comparison = "E2_vs_ctrl",
+  my_pathways = glut_pathways,
+  n_up = 15,
+  n_down = 15
+)
+
+volcano_glut_E2 <- make_volcano_with_pathway_genes(
+  dge_file = file.path(glut_dge_dir, "DGE_ctrl_vs_E2.csv"),
+  selected_genes = glut_genes_E2,
+  title = "Glutamatergic Neurons: E2 vs Ctrl"
+)
+
+# DHT+E2 vs E2
+glut_genes_DHT <- select_pathway_genes_for_volcano(
+  dge_dir = glut_dge_dir,
+  ora_dir = glut_ora_dir,
+  dge_filename = "DGE_DHT+E2_vs_E2.csv",
+  ora_comparison = "DHT+E2_vs_E2",
+  my_pathways = glut_pathways,
+  n_up = 15,
+  n_down = 15
+)
+
+volcano_glut_DHT <- make_volcano_with_pathway_genes(
+  dge_file = file.path(glut_dge_dir, "DGE_DHT+E2_vs_E2.csv"),
+  selected_genes = glut_genes_DHT,
+  title = "Glutamatergic Neurons: DHT+E2 vs E2"
+)
+
+# =============================================================================
+# GABAERGIC NEURONS
+# =============================================================================
+
+gaba_dge_dir <- r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\old_analysis_NO_KDny\GABAergic_Neurons\DGE\wilcox)"
+gaba_ora_dir <- r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\old_analysis_NO_KDny\GABAergic_Neurons\ORA)"
+
+gaba_pathways <- unique(c(
+  "synaptic signaling", "neurogenesis", "L-glutamate import across plasma membrane",
+  "oxidative phosphorylation", "proton motive force-driven ATP synthesis",
+  "L-glutamate transmembrane transport", "aerobic respiration", "electron transport chain",
+  "glutamatergic synapse", "respiratory chain complex IV", "respiratory chain complex I",
+  "glutamate:sodium symporter activity", "L-glutamate transmembrane transporter activity",
+  "Astrocytic Glutamate-Glutamine Uptake And Metabolism",
+  "vesicle-mediated transport in synapse", "vesicle-mediated transport",
+  "ATP biosynthetic process", "regulation of synaptic transmission, GABAergic",
+  "glycolytic process", "gamma-aminobutyric acid signaling pathway",
+  "tricarboxylic acid cycle", "GABA-ergic synapse", "GABA-A receptor complex",
+  "Synaptic vesicle cycle", "Glycolysis / Gluconeogenesis",
+  "Aerobic respiration and respiratory electron transport",
+  "GABA synthesis, release, reuptake and degradation",
+  "cell-cell signaling", "chemical synaptic transmission",
+  "L-glutamate import", "glutamate receptor signaling pathway",
+  "L-glutamate uniporter activity", "Glutamate Neurotransmitter Release Cycle",
+  "gamma-aminobutyric acid biosynthetic process",
+  "gamma-aminobutyric acid metabolic process",
+  "Estrogen signaling pathway"
+))
+
+# ctrl vs E2
+gaba_genes_E2 <- select_pathway_genes_for_volcano(
+  dge_dir = gaba_dge_dir,
+  ora_dir = gaba_ora_dir,
+  dge_filename = "DGE_ctrl_vs_E2.csv",
+  ora_comparison = "E2_vs_ctrl",
+  my_pathways = gaba_pathways,
+  n_up = 15,
+  n_down = 15
+)
+
+volcano_gaba_E2 <- make_volcano_with_pathway_genes(
+  dge_file = file.path(gaba_dge_dir, "DGE_ctrl_vs_E2.csv"),
+  selected_genes = gaba_genes_E2,
+  title = "GABAergic Neurons: E2 vs Ctrl"
+)
+
+# DHT+E2 vs E2
+gaba_genes_DHT <- select_pathway_genes_for_volcano(
+  dge_dir = gaba_dge_dir,
+  ora_dir = gaba_ora_dir,
+  dge_filename = "DGE_DHT+E2_vs_E2.csv",
+  ora_comparison = "DHT+E2_vs_E2",
+  my_pathways = gaba_pathways,
+  n_up = 15,
+  n_down = 15
+)
+
+volcano_gaba_DHT <- make_volcano_with_pathway_genes(
+  dge_file = file.path(gaba_dge_dir, "DGE_DHT+E2_vs_E2.csv"),
+  selected_genes = gaba_genes_DHT,
+  title = "GABAergic Neurons: DHT+E2 vs E2"
+)
+
+# =============================================================================
+# VIEW AND SAVE
+# =============================================================================
+
+volcano_glut_E2
+volcano_glut_DHT
+volcano_gaba_E2
+volcano_gaba_DHT
+
+ggsave("Volcano_Glutamatergic_E2_vs_ctrl.pdf", volcano_glut_E2, width = 10, height = 8)
+ggsave("Volcano_Glutamatergic_DHT+E2_vs_E2.pdf", volcano_glut_DHT, width = 10, height = 8)
+ggsave("Volcano_GABAergic_E2_vs_ctrl.pdf", volcano_gaba_E2, width = 10, height = 8)
+ggsave("Volcano_GABAergic_DHT+E2_vs_E2.pdf", volcano_gaba_DHT, width = 10, height = 8)
