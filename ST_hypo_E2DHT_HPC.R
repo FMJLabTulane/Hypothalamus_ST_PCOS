@@ -5391,7 +5391,6 @@ print(my_pathways_raw_glut_up)
 # Define pathway groups for Glutamatergic UP
 pathway_color_groups_glut_up <- list(
   Synaptic = c(
-    "synaptic signaling",
     "chemical synaptic transmission"
   ),
   Glutamatergic = c(
@@ -5469,186 +5468,6 @@ p_glut_up <- make_sankey_plot(
 
 print(p_glut_up)
 
-
-# =============================================================================
-# EXTENDED SANKEY ANALYSIS - KNDy, AGRP, and POMC NEURONS
-# =============================================================================
-
-library(tidyxl)
-library(dplyr)
-library(purrr)
-library(readr)
-library(ggalluvial)
-library(ggplot2)
-library(cowplot)
-library(scales)
-
-# ─────────────────────────────────────────────────────────────────────────────
-# HELPER FUNCTIONS
-# ─────────────────────────────────────────────────────────────────────────────
-
-get_highlighted_terms <- function(xlsx_path, term_name_col = 8) {
-  cells   <- tidyxl::xlsx_cells(xlsx_path, sheets = 1)
-  formats <- tidyxl::xlsx_formats(xlsx_path)
-  
-  rgb_vec <- sapply(formats$local$fill$patternFill$fgColor$rgb, function(x) {
-    if (is.null(x) || is.na(x)) return(NA_character_)
-    as.character(x)
-  }, USE.NAMES = FALSE)
-  
-  cells %>%
-    filter(
-      col == term_name_col,
-      !is_blank,
-      !is.na(local_format_id)
-    ) %>%
-    mutate(rgb = rgb_vec[local_format_id]) %>%
-    filter(!is.na(rgb)) %>%
-    pull(character) %>%
-    unique()
-}
-
-nukefix <- function(x) {
-  x <- gsub("β", "b", x)
-  x <- trimws(x)
-  x <- iconv(x, to = "ASCII//TRANSLIT")
-  x <- tolower(x)
-  x <- gsub("\\s+", " ", x)
-  x
-}
-
-make_sankey_plot <- function(my_comparison_colors, my_pathway_colors, my_ora_dir, my_pathways, comp_files) {
-  
-  nukefix <- function(x) {
-    x <- gsub("β", "b", x)
-    x <- trimws(x)
-    x <- iconv(x, to = "ASCII//TRANSLIT")
-    x <- tolower(x)
-    x <- gsub("\\s+", " ", x)
-    x
-  }
-  
-  # *** ADD THIS LINE: Remove case-insensitive duplicates ***
-  my_pathways <- my_pathways[!duplicated(nukefix(my_pathways))]
-  # *** END ADDITION ***
-  
-  cat("\n════════════════════════════════════════════════════════════════\n")
-  cat("Reading files:\n"); print(comp_files)
-  cat("\nPathways:\n"); print(my_pathways)
-  cat("════════════════════════════════════════════════════════════════\n\n")
-  
-  all_links <- list()
-  
-  for (fname in comp_files) {
-    comp <- gsub("\\.csv$", "", fname)
-    fpath <- file.path(my_ora_dir, fname)
-    
-    cat("Processing:", fname, "\n")
-    
-    if (!file.exists(fpath)) {
-      warning("File not found: ", fpath)
-      for (p in my_pathways) {
-        all_links[[length(all_links)+1]] <- data.frame(
-          Comparison = comp, Pathway = nukefix(p), Value = 0.01, stringsAsFactors = FALSE
-        )
-      }
-      next
-    }
-    
-    df <- read_csv(fpath, show_col_types = FALSE)
-    
-    if (!"term_name" %in% colnames(df)) {
-      warning("No 'term_name' column in ", fname)
-      for (p in my_pathways) {
-        all_links[[length(all_links)+1]] <- data.frame(
-          Comparison = comp, Pathway = nukefix(p), Value = 0.01, stringsAsFactors = FALSE
-        )
-      }
-      next
-    }
-    
-    fdr_col <- if ("FDR" %in% colnames(df)) "FDR"
-    else if ("hypergeometric.FDR" %in% colnames(df)) "hypergeometric.FDR"
-    else if ("hypergeometric FDR" %in% colnames(df)) "hypergeometric FDR"
-    else NA
-    
-    if (is.na(fdr_col)) {
-      warning("No FDR column found in ", fname)
-      for (p in my_pathways) {
-        all_links[[length(all_links)+1]] <- data.frame(
-          Comparison = comp, Pathway = nukefix(p), Value = 0.01, stringsAsFactors = FALSE
-        )
-      }
-      next
-    }
-    
-    df <- df %>% filter(!is.na(.data[[fdr_col]]), !is.na(term_name))
-    df$Pathway <- nukefix(df$term_name)
-    
-    for (p in my_pathways) {
-      pw <- nukefix(p)
-      match_row <- df[df$Pathway == pw, ]
-      
-      if (nrow(match_row) == 0) {
-        cat("  ⚠ '", p, "' NOT FOUND\n", sep = "")
-        all_links[[length(all_links)+1]] <- data.frame(
-          Comparison = comp, Pathway = pw, Value = 0.01, stringsAsFactors = FALSE
-        )
-      } else {
-        fdr_val <- match_row[[fdr_col]][1]
-        cat("  ✓ '", p, "' FOUND (FDR = ", sprintf("%.4f", fdr_val), ")\n", sep = "")
-        all_links[[length(all_links)+1]] <- data.frame(
-          Comparison = comp, Pathway = pw, Value = -log10(fdr_val) + 1, stringsAsFactors = FALSE
-        )
-      }
-    }
-    cat("\n")
-  }
-  
-  sankey_df <- dplyr::bind_rows(all_links)
-  sankey_df$Comparison <- factor(sankey_df$Comparison, levels = names(my_comparison_colors))
-  sankey_df$Pathway <- factor(sankey_df$Pathway, levels = nukefix(my_pathways))
-  
-  cat("Total links:", nrow(sankey_df), "\n\n")
-  
-  if (nrow(sankey_df) == 0) stop("No data to plot.\n")
-  
-  p_main <- ggplot(sankey_df, aes(axis1 = Comparison, axis2 = Pathway, y = Value)) +
-    geom_alluvium(aes(fill = Comparison), width = 1/12, alpha = 0.8) +
-    geom_stratum(aes(fill = after_stat(stratum)), width = 1/8, color = "grey") +
-    geom_text(stat = "stratum", aes(label = after_stat(stratum)), size = 3.5) +
-    scale_x_discrete(limits = c("Comparison", "Pathway"), expand = c(.1, .1)) +
-    scale_fill_manual(values = c(my_comparison_colors, my_pathway_colors), breaks = names(my_comparison_colors)) +
-    theme_minimal(base_size = 16) +
-    theme(axis.text.y = element_blank(), axis.ticks = element_blank(), panel.grid = element_blank(),
-          axis.text.x = element_text(size = 14, face = "bold"))
-  
-  fdr_values <- sankey_df$Value[sankey_df$Value > 0.1]
-  legend_vals <- sort(unique(pretty(fdr_values, n = 5)[pretty(fdr_values, n = 5) > 0]), decreasing = TRUE)
-  
-  rescale_size <- function(x, to = c(3, 10)) {
-    rng <- range(x, na.rm = TRUE)
-    scales::rescale(x, to = to, from = rng)
-  }
-  
-  dot_sizes <- rescale_size(legend_vals, to = c(3, 10))
-  legend_df <- data.frame(
-    x = 1, y = seq(50, 38, length.out = length(dot_sizes)),
-    y_label = seq(50, 38, length.out = length(dot_sizes)),
-    size = dot_sizes, label = paste0("-log10(FDR)+1 = ", sprintf("%.2f", legend_vals))
-  )
-  
-  p_legend <- ggplot(legend_df) +
-    geom_point(aes(x = x, y = y, size = size), shape = 21, fill = "steelblue", color = "black", stroke = 0.25) +
-    geom_text(aes(x = x + 0.4, y = y_label, label = label), hjust = 0, vjust = 0.5, size = 4) +
-    theme_void() + coord_cartesian(clip = "off") + scale_size_identity() +
-    scale_x_continuous(limits = c(0.9, 2.5), expand = c(0, 0)) +
-    scale_y_continuous(limits = c(0, 110), expand = c(0, 0)) +
-    theme(plot.margin = margin(5, 20, 5, 5))
-  
-  cowplot::plot_grid(p_main, p_legend, rel_widths = c(4.2, 1.2), nrow = 1, axis = "none", align = "none")
-}
-
 # =============================================================================
 # KNDy NEURONS (Tac2_Pdyn)
 # =============================================================================
@@ -5658,7 +5477,6 @@ cat("║                    KNDy NEURONS ANALYSIS                       ║\n")
 cat("╚════════════════════════════════════════════════════════════════╝\n")
 
 # KNDy DOWN
-# KNDy DOWN - FIXED
 base_dir_kndy_down <- normalizePath(r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\contains_KDnylike\Tac2_Pdyn_neurons_KNDy_like_\ORA\DOWN)", winslash = "/", mustWork = FALSE)
 
 ora_xlsx_files_kndy_down <- c(
@@ -5878,9 +5696,399 @@ p_pomc_up <- make_sankey_plot(
 
 print(p_pomc_up)
 
+# =============================================================================
+# AGRP NEURONS
+# =============================================================================
+
+cat("\n\n╔════════════════════════════════════════════════════════════════╗\n")
+cat("║                    AGRP NEURONS ANALYSIS                       ║\n")
+cat("╚════════════════════════════════════════════════════════════════╝\n")
+
+# AGRP DOWN
+base_dir_agrp_down_read <- normalizePath(r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\contains_KDnylike\AGRP_Neurons_ARC_\ORA\DOWN)", winslash = "/", mustWork = FALSE)
+
+ora_xlsx_files_agrp_down <- c(
+  file.path(base_dir_agrp_down_read, "ORA_DOWN_DHT+E2_vs_E2.xlsx")
+)
+
+highlighted_by_file_agrp_down <- map(ora_xlsx_files_agrp_down, ~ get_highlighted_terms(.x, term_name_col = 8))
+my_pathways_raw_agrp_down <- unique(unlist(highlighted_by_file_agrp_down))
+
+cat("\nAGRP DOWN - Highlighted pathways:\n")
+print(my_pathways_raw_agrp_down)
+
+pathway_color_groups_agrp_down <- list(
+  Astrocyte_Glia = c(
+    "glial cell development",
+    "astrocyte development",
+    "astrocyte differentiation",
+    "astrocyte end-foot",
+    "ensheathment of neurons"
+  ),
+  Synaptic = c(
+    "regulation of synaptic plasticity",
+    "AMPA selective glutamate receptor signaling pathway"
+  ),
+  Neuronal_Structure = c(
+    "nervous system development",
+    "neuron projection"
+  ),
+  Metabolism = c(
+    "homeostatic process",
+    "glucose homeostasis",
+    "lipid transport"
+  ),
+  Secretory = c(
+    "secretory granule"
+  ),
+  Receptor = c(
+    "vasopressin receptor binding"
+  )
+)
+
+group_colors_agrp_down <- c(
+  Astrocyte_Glia      = "#56B4E9",   # Matte sky blue
+  Synaptic            = "#D55E00",   # Matte vermillion
+  Neuronal_Structure  = "#E69F00",   # Matte amber
+  Metabolism          = "#009E73",   # Matte teal
+  Secretory           = "#CC79A7",   # Matte rose
+  Receptor            = "#0072B2"    # Deep blue
+)
+
+# Build pathway colors and ordered list
+my_pathway_colors_agrp_down <- character()
+my_pathways_ordered_agrp_down <- character()
+
+for (group_name in names(pathway_color_groups_agrp_down)) {
+  for (pw in pathway_color_groups_agrp_down[[group_name]]) {
+    my_pathway_colors_agrp_down[pw] <- group_colors_agrp_down[group_name]
+    my_pathways_ordered_agrp_down <- c(my_pathways_ordered_agrp_down, pw)
+  }
+}
+
+my_pathways_clean_agrp_down <- unique(nukefix(my_pathways_raw_agrp_down))
+my_pathways_agrp_down <- my_pathways_ordered_agrp_down[nukefix(my_pathways_ordered_agrp_down) %in% my_pathways_clean_agrp_down]
+
+my_comparison_colors_agrp_down <- c(
+  "ORA_DOWN_DHT+E2_vs_E2"     = "#C2185B"    # Pink/magenta for antagonism
+)
+
+comp_files_agrp_down <- c(
+  "ORA_DOWN_DHT+E2_vs_E2.csv"
+)
+
+p_agrp_down <- make_sankey_plot(
+  my_comparison_colors = my_comparison_colors_agrp_down,
+  my_pathway_colors = my_pathway_colors_agrp_down,
+  my_ora_dir = normalizePath(r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\contains_KDnylike\AGRP_Neurons_ARC_\ORA\DOWN)", winslash = "/", mustWork = FALSE),
+  my_pathways = my_pathways_agrp_down,
+  comp_files = comp_files_agrp_down
+)
+
+print(p_agrp_down)
+
+
+# AGRP UP
+base_dir_agrp_up_read <- normalizePath(r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\old_analysis_NO_KDny\AGRP_Neurons_ARC_\ORA\UP)", winslash = "/", mustWork = FALSE)
+
+ora_xlsx_files_agrp_up <- c(
+  file.path(base_dir_agrp_up_read, "ORA_UP_DHT_vs_ctrl.xlsx"),
+  file.path(base_dir_agrp_up_read, "ORA_UP_DHT+E2_vs_ctrl.xlsx"),
+  file.path(base_dir_agrp_up_read, "ORA_UP_DHT+E2_vs_E2.xlsx")
+)
+
+highlighted_by_file_agrp_up <- map(ora_xlsx_files_agrp_up, ~ get_highlighted_terms(.x, term_name_col = 8))
+my_pathways_raw_agrp_up <- unique(unlist(highlighted_by_file_agrp_up))
+
+cat("\nAGRP UP - Highlighted pathways:\n")
+print(my_pathways_raw_agrp_up)
+
+pathway_color_groups_agrp_up <- list(
+  Receptor = c(
+    "neuropeptide Y receptor binding"
+  ),
+  Glutamatergic = c(
+    "L-glutamate uniporter activity",
+    "L-glutamate transmembrane transporter activity"
+  ),
+  Metabolism = c(
+    "cellular response to hypoxia",
+    "intracellular sphingolipid homeostasis"
+  )
+)
+
+group_colors_agrp_up <- c(
+  Receptor       = "#CC79A7",   # Matte rose
+  Glutamatergic  = "#D55E00",   # Matte vermillion
+  Metabolism     = "#009E73"    # Matte teal
+)
+
+
+my_pathway_colors_agrp_up <- character()
+my_pathways_ordered_agrp_up <- character()
+
+for (group_name in names(pathway_color_groups_agrp_up)) {
+  for (pw in pathway_color_groups_agrp_up[[group_name]]) {
+    my_pathway_colors_agrp_up[pw] <- group_colors_agrp_up[group_name]
+    my_pathways_ordered_agrp_up <- c(my_pathways_ordered_agrp_up, pw)
+  }
+}
+
+my_pathways_clean_agrp_up <- unique(nukefix(my_pathways_raw_agrp_up))
+my_pathways_agrp_up <- my_pathways_ordered_agrp_up[nukefix(my_pathways_ordered_agrp_up) %in% my_pathways_clean_agrp_up]
+
+my_comparison_colors_agrp_up <- c(
+  "ORA_UP_DHT_vs_ctrl"      = "#7B1FA2",   # Purple for DHT
+  #"ORA_UP_E2_vs_ctrl"       = "#388E3C",   # Green for E2
+  "ORA_UP_DHT+E2_vs_ctrl"   = "#1976D2",   # Blue for DHT+E2
+  "ORA_UP_DHT+E2_vs_E2"     = "#C2185B"    # Pink/magenta for antagonism
+)
+
+comp_files_agrp_up <- c(
+  "ORA_UP_DHT_vs_ctrl.csv",
+  #"ORA_UP_E2_vs_ctrl.csv",
+  "ORA_UP_DHT+E2_vs_ctrl.csv",
+  "ORA_UP_DHT+E2_vs_E2.csv"
+)
+
+p_agrp_up <- make_sankey_plot(
+  my_comparison_colors = my_comparison_colors_agrp_up,
+  my_pathway_colors = my_pathway_colors_agrp_up,
+  my_ora_dir = normalizePath(r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\contains_KDnylike\AGRP_Neurons_ARC_\ORA\UP)", winslash = "/", mustWork = FALSE),
+  my_pathways = my_pathways_agrp_up,
+  comp_files = comp_files_agrp_up
+)
+
+print(p_agrp_up)
+
+
 cat("\n\n╔════════════════════════════════════════════════════════════════╗\n")
 cat("║         ALL ANALYSES COMPLETE (KNDy, AGRP, POMC)             ║\n")
 cat("╚════════════════════════════════════════════════════════════════╝\n\n")
+
+
+library(tidyxl)
+library(dplyr)
+library(readr)
+library(ggplot2)
+
+# ===== HELPER FUNCTIONS =====
+get_highlighted_terms <- function(xlsx_path, term_name_col = 8) {
+  cells   <- tidyxl::xlsx_cells(xlsx_path, sheets = 1)
+  formats <- tidyxl::xlsx_formats(xlsx_path)
+  rgb_vec <- sapply(formats$local$fill$patternFill$fgColor$rgb, function(x) {
+    if (is.null(x) || is.na(x)) return(NA_character_)
+    as.character(x)
+  }, USE.NAMES = FALSE)
+  cells %>%
+    filter(col == term_name_col, !is_blank, !is.na(local_format_id)) %>%
+    mutate(rgb = rgb_vec[local_format_id]) %>%
+    filter(!is.na(rgb)) %>%
+    pull(character) %>%
+    unique()
+}
+
+nukefix <- function(x) {
+  x <- gsub("β", "b", x)
+  x <- trimws(x)
+  x <- iconv(x, to = "ASCII//TRANSLIT")
+  x <- tolower(x)
+  x <- gsub("\\s+", " ", x)
+  x
+}
+
+# ===== MAIN PLOTTING FUNCTION (FLEXIBLE) =====
+plot_butterfly <- function(
+    base_excel,
+    base_csv,
+    direction,
+    comparisons,  # List of lists with 'name' and 'label'
+    cell_type = "Neurons",
+    color_palette = NULL
+) {
+  
+  n_comp <- length(comparisons)
+  
+  # Default color palette if not provided
+  if (is.null(color_palette)) {
+    default_colors <- c("#D32F2F", "#1976D2", "#388E3C", "#F57C00", "#7B1FA2", "#C2185B")
+    color_palette <- default_colors[1:n_comp]
+  }
+  
+  # Initialize empty list to store data frames
+  df_list <- list()
+  pathway_order <- c()
+  
+  # Loop through each comparison
+  for (i in seq_along(comparisons)) {
+    comp <- comparisons[[i]]
+    comp_name <- comp$name
+    comp_label <- comp$label
+    
+    # Build file paths
+    excel_path <- file.path(base_excel, direction, paste0("ORA_", direction, "_", comp_name, ".xlsx"))
+    csv_path <- file.path(base_csv, direction, paste0("ORA_", direction, "_", comp_name, ".csv"))
+    
+    # Get highlighted terms
+    highlighted <- get_highlighted_terms(excel_path)
+    cat("Found", length(highlighted), "highlighted pathways in", comp_label, "\n")
+    
+    # Read and filter data
+    df_temp <- read_csv(csv_path, show_col_types = FALSE) %>%
+      mutate(term_clean = nukefix(term_name)) %>%
+      filter(term_clean %in% nukefix(highlighted)) %>%
+      mutate(
+        neg_log10_FDR = -log10(FDR), 
+        Comparison = comp_label,
+        pathway_id = paste0(term_name, "_", comp_label)
+      ) %>%
+      select(term_name, pathway_id, Comparison, neg_log10_FDR) %>%
+      arrange(desc(neg_log10_FDR))
+    
+    # Store data frame and pathway order
+    df_list[[i]] <- df_temp
+    pathway_order <- c(pathway_order, df_temp$pathway_id)
+  }
+  
+  # Combine all data frames
+  df <- bind_rows(df_list)
+  
+  # Set factor levels for pathway ordering
+  df$pathway_id <- factor(df$pathway_id, levels = rev(pathway_order))
+  
+  # Create plot
+  p <- ggplot(df, aes(x = neg_log10_FDR, y = pathway_id, fill = Comparison)) +
+    geom_col(width = 0.7) +
+    scale_fill_manual(values = color_palette) +
+    scale_y_discrete(labels = function(x) gsub("_.*", "", x)) +
+    labs(
+      title = paste(cell_type, ":", direction, "Pathways"),
+      x = "-log10(FDR)",
+      y = NULL
+    ) +
+    theme_classic(base_size = 12) +
+    theme(
+      legend.position = "bottom",
+      legend.title = element_blank(),
+      axis.text.y = element_text(size = 9),
+      plot.title = element_text(face = "bold", hjust = 0.5)
+    )
+  
+  return(p)
+}
+
+# ===== USAGE =====
+
+# Glutamatergic
+base_excel <- r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\old_analysis_NO_KDny\Glutamatergic_Neurons\ORA)"
+base_csv <- r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\Dataout\Pairwise_By_CellType_correct_direction_KDnylike\Glutamatergic_Neurons\ORA)"
+
+# UP Glutamatergic
+plot_butterfly(
+  base_excel = base_excel,
+  base_csv = base_csv,
+  direction = "UP",
+  comparisons = list(
+    list(name = "E2_vs_ctrl", label = "E2 vs Ctrl"),
+    list(name = "DHT+E2_vs_E2", label = "DHT+E2 vs E2")
+  ),
+  cell_type = "Glutamatergic Neurons"
+)
+
+# DOWN Glutamatergic
+plot_butterfly(
+  base_excel = base_excel,
+  base_csv = base_csv,
+  direction = "DOWN",
+  comparisons = list(
+    list(name = "E2_vs_ctrl", label = "E2 vs Ctrl"),
+    list(name = "DHT+E2_vs_E2", label = "DHT+E2 vs E2")
+  ),
+  cell_type = "Glutamatergic Neurons"
+)
+
+# GABAergic
+base_excel <- r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\old_analysis_NO_KDny\GABAergic_Neurons\ORA)"
+base_csv <- r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\Dataout\Pairwise_By_CellType_correct_direction_KDnylike\GABAergic_Neurons\ORA)"
+
+# UP GABAergic
+plot_butterfly(
+  base_excel = base_excel,
+  base_csv = base_csv,
+  direction = "UP",
+  comparisons = list(
+    list(name = "E2_vs_ctrl", label = "E2 vs Ctrl"),
+    list(name = "DHT+E2_vs_E2", label = "DHT+E2 vs E2")
+  ),
+  cell_type = "GABAergic Neurons"
+)
+
+# DOWN GABAergic
+plot_butterfly(
+  base_excel = base_excel,
+  base_csv = base_csv,
+  direction = "DOWN",
+  comparisons = list(
+    list(name = "E2_vs_ctrl", label = "E2 vs Ctrl"),
+    list(name = "DHT+E2_vs_E2", label = "DHT+E2 vs E2")
+  ),
+  cell_type = "GABAergic Neurons"
+)
+
+# POMC
+base_excel <- r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\old_analysis_NO_KDny\POMC_Neurons_ARC_\ORA)"
+base_csv <- r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\Dataout\Pairwise_By_CellType_correct_direction_KDnylike\POMC_Neurons_ARC_\ORA)"
+
+# UP POMC
+plot_butterfly(
+  base_excel = base_excel,
+  base_csv = base_csv,
+  direction = "UP",
+  comparisons = list(
+    list(name = "E2_vs_ctrl", label = "E2 vs Ctrl"),
+    list(name = "DHT+E2_vs_E2", label = "DHT+E2 vs E2")
+  ),
+  cell_type = "POMC Neurons"
+)
+
+# DOWN POMC
+plot_butterfly(
+  base_excel = base_excel,
+  base_csv = base_csv,
+  direction = "DOWN",
+  comparisons = list(
+    list(name = "E2_vs_ctrl", label = "E2 vs Ctrl"),
+    list(name = "DHT+E2_vs_E2", label = "DHT+E2 vs E2")
+  ),
+  cell_type = "POMC Neurons"
+)
+
+# AgRP
+base_excel <- r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\old_analysis_NO_KDny\AGRP_Neurons_ARC_\ORA)"
+base_csv <- r"(F:\Mouse Brain-Fahd\Bioinformatics Core\visium_analysis_output\Dataout\Pairwise_By_CellType_correct_direction_KDnylike\AGRP_Neurons_ARC_\ORA)"
+
+# UP AgRP
+plot_butterfly(
+  base_excel = base_excel,
+  base_csv = base_csv,
+  direction = "UP",
+  comparisons = list(
+    list(name = "DHT_vs_ctrl", label = "DHT vs Ctrl"),
+    list(name = "DHT+E2_vs_E2", label = "DHT+E2 vs E2")
+  ),
+  cell_type = "AgRP Neurons"
+)
+
+# DOWN AgRP
+plot_butterfly(
+  base_excel = base_excel,
+  base_csv = base_csv,
+  direction = "DOWN",
+  comparisons = list(
+    list(name = "DHT+E2_vs_E2", label = "DHT+E2 vs E2")
+  ),
+  cell_type = "AgRP Neurons"
+)
 
 
 library(readr)
@@ -5889,149 +6097,107 @@ library(ggplot2)
 library(ggrepel)
 
 # =============================================================================
-# FUNCTION: SELECT PATHWAY GENES FOR LABELING
-# =============================================================================
-
-select_pathway_genes_for_volcano <- function(
-    dge_dir,
-    ora_dir,
-    dge_filename,      # Now we specify the exact DGE filename
-    ora_comparison,    # The ORA comparison name (for ORA files)
-    my_pathways,
-    n_up = 15,
-    n_down = 15
-) {
-  
-  dge_file <- file.path(dge_dir, dge_filename)
-  if (!file.exists(dge_file)) {
-    stop("DGE file not found: ", dge_file)
-  }
-  dge <- read_csv(dge_file, show_col_types = FALSE)
-  
-  ora_up_file <- file.path(ora_dir, "UP", paste0("ORA_UP_", ora_comparison, ".csv"))
-  if (file.exists(ora_up_file)) {
-    ora_up <- read_csv(ora_up_file, show_col_types = FALSE)
-  } else {
-    ora_up <- data.frame()
-  }
-  
-  ora_down_file <- file.path(ora_dir, "DOWN", paste0("ORA_DOWN_", ora_comparison, ".csv"))
-  if (file.exists(ora_down_file)) {
-    ora_down <- read_csv(ora_down_file, show_col_types = FALSE)
-  } else {
-    ora_down <- data.frame()
-  }
-  
-  nukefix <- function(x) {
-    x <- gsub("β", "b", x)
-    x <- trimws(x)
-    x <- iconv(x, to = "ASCII//TRANSLIT")
-    x <- tolower(x)
-    x <- gsub("\\s+", " ", x)
-    x
-  }
-  
-  my_pathways_clean <- nukefix(my_pathways)
-  
-  if (nrow(ora_up) > 0) {
-    ora_up <- ora_up %>%
-      filter(nukefix(term_name) %in% my_pathways_clean)
-  }
-  
-  if (nrow(ora_down) > 0) {
-    ora_down <- ora_down %>%
-      filter(nukefix(term_name) %in% my_pathways_clean)
-  }
-  
-  pathway_genes_up <- character()
-  if (nrow(ora_up) > 0 && "intersection" %in% colnames(ora_up)) {
-    pathway_genes_up <- unique(unlist(strsplit(ora_up$intersection, ",")))
-    pathway_genes_up <- trimws(pathway_genes_up)
-  }
-  
-  pathway_genes_down <- character()
-  if (nrow(ora_down) > 0 && "intersection" %in% colnames(ora_down)) {
-    pathway_genes_down <- unique(unlist(strsplit(ora_down$intersection, ",")))
-    pathway_genes_down <- trimws(pathway_genes_down)
-  }
-  
-  dge_sig <- dge %>%
-    filter(!is.na(p_val_adj), p_val_adj < 0.05)
-  
-  up_genes <- dge_sig %>%
-    filter(gene %in% pathway_genes_up, avg_log2FC > 0) %>%
-    arrange(desc(abs(avg_log2FC))) %>%
-    head(n_up) %>%
-    pull(gene)
-  
-  down_genes <- dge_sig %>%
-    filter(gene %in% pathway_genes_down, avg_log2FC < 0) %>%
-    arrange(desc(abs(avg_log2FC))) %>%
-    head(n_down) %>%
-    pull(gene)
-  
-  selected_genes <- c(up_genes, down_genes)
-  
-  cat("Selected", length(up_genes), "UP genes and", length(down_genes), "DOWN genes\n")
-  
-  return(selected_genes)
-}
-
-# =============================================================================
 # FUNCTION: CREATE VOLCANO PLOT
 # =============================================================================
 
 make_volcano_with_pathway_genes <- function(
-    dge_file,
+    dge_dir_or_file,
     selected_genes,
     title = "Volcano Plot",
     fc_cutoff = 0,
-    pval_cutoff = 0.05
+    pval_cutoff = 0.05,
+    add_top_genes = FALSE,
+    top_n = 5,
+    xlim = NULL,
+    ylim = NULL
 ) {
   
-  dge <- read_csv(dge_file, show_col_types = FALSE)
+  # Automatically find CSV file in directory
+  if (dir.exists(dge_dir_or_file)) {
+    csv_files <- list.files(dge_dir_or_file, pattern = "\\.csv$", full.names = TRUE)
+    if (length(csv_files) == 0) stop("No CSV files found in directory")
+    dge_file <- csv_files[1]
+    cat("✓ Using file:", basename(dge_file), "\n")
+  } else {
+    dge_file <- dge_dir_or_file
+  }
+  
+  # Copy to temp to avoid Box Sync lock
+  temp_file <- file.path(tempdir(), basename(dge_file))
+  file.copy(dge_file, temp_file, overwrite = TRUE)
+  
+  dge <- read_csv(temp_file, show_col_types = FALSE)
+  
+  # FIX: Replace p-values of 0 with machine epsilon
+  min_pval <- .Machine$double.xmin
   
   dge <- dge %>%
     mutate(
+      p_val_adj = ifelse(p_val_adj == 0 | p_val_adj < min_pval, min_pval, p_val_adj),
       neg_log10_padj = -log10(p_val_adj),
       significant = p_val_adj < pval_cutoff,
       direction = case_when(
         avg_log2FC > fc_cutoff & significant ~ "Up",
         avg_log2FC < -fc_cutoff & significant ~ "Down",
         TRUE ~ "NS"
-      ),
-      label = ifelse(gene %in% selected_genes, gene, NA)
+      )
     )
   
-  color_map <- c("Up" = "#D55E00", "Down" = "#0072B2", "NS" = "grey70")
+  cat("✓ Loaded:", nrow(dge), "genes\n")
+  cat("X range:", round(range(dge$avg_log2FC, na.rm = TRUE), 2), "\n")
+  cat("Y range:", round(range(dge$neg_log10_padj, na.rm = TRUE), 2), "\n\n")
+  
+  genes_to_label <- selected_genes
+  if (add_top_genes) {
+    top_up <- dge %>% filter(direction == "Up") %>% arrange(p_val_adj) %>% head(top_n) %>% pull(gene)
+    top_down <- dge %>% filter(direction == "Down") %>% arrange(p_val_adj) %>% head(top_n) %>% pull(gene)
+    genes_to_label <- unique(c(genes_to_label, top_up, top_down))
+  }
+  
+  dge <- dge %>%
+    mutate(
+      label = ifelse(gene %in% genes_to_label, gene, NA),
+      is_labeled = gene %in% genes_to_label
+    )
+  
+  # Nature-style matte colors
+  color_map <- c("Up" = "#C64545", "Down" = "#4682B4", "NS" = "grey70")
   
   p <- ggplot(dge, aes(x = avg_log2FC, y = neg_log10_padj)) +
+    # Layer 1: All points
     geom_point(aes(color = direction), size = 1.5, alpha = 0.6) +
-    scale_color_manual(values = color_map, 
-                       name = "Regulation",
+    # Layer 2: Black outline for labeled genes
+    geom_point(data = dge %>% filter(is_labeled), 
+               aes(fill = direction),
+               color = "black",
+               size = 2.5,
+               alpha = 0.8,
+               shape = 21,
+               stroke = 0.8) +
+    scale_color_manual(values = color_map, name = "Regulation",
                        breaks = c("Up", "Down", "NS"),
                        labels = c("Upregulated", "Downregulated", "Not Significant")) +
+    scale_fill_manual(values = color_map, guide = "none") +
     geom_vline(xintercept = c(-fc_cutoff, fc_cutoff), linetype = "dashed", color = "grey30") +
     geom_hline(yintercept = -log10(pval_cutoff), linetype = "dashed", color = "grey30") +
     geom_text_repel(
       aes(label = label),
-      size = 7,
-      box.padding = 0.5,
-      point.padding = 0.3,
-      segment.color = "grey50",
-      segment.size = 0.3,
-      arrow = arrow(length = unit(0.01, "npc"), type = "closed"),
+      size = 4.5,                # Balanced size
+      color = "black",
+      box.padding = 1,           # Moderate spacing
+      point.padding = 0.8,       # Moderate clearance
+      segment.color = "black",
+      segment.size = 0.4,        # Medium line thickness
       max.overlaps = Inf,
-      min.segment.length = 0,
-      direction = "y",
-      ylim = c(NA, Inf),
+      min.segment.length = 0.1,
+      direction = "both",
+      force = 5,                 # Balanced repulsion
+      force_pull = 0.5,
+      max.iter = 10000,
+      seed = 123,
       na.rm = TRUE
     ) +
-    labs(
-      title = title,
-      x = "log2 Fold Change",
-      y = "-log10(Adjusted P-value)"
-    ) +
+    labs(title = title, x = "log2 Fold Change", y = "-log10(Adjusted P-value)") +
     theme_classic(base_size = 20) +
     theme(
       plot.title = element_text(hjust = 0.5, face = "bold", size = 24),
@@ -6040,210 +6206,353 @@ make_volcano_with_pathway_genes <- function(
       legend.title = element_text(size = 18),
       legend.text = element_text(size = 16),
       legend.position = "right"
-    )
+    ) +
+    scale_x_continuous(limits = xlim) +
+    scale_y_continuous(limits = ylim)
   
   return(p)
 }
-
 
 # =============================================================================
 # GLUTAMATERGIC NEURONS
 # =============================================================================
 
 glut_dge_dir <- normalizePath(r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\contains_KDnylike\Glutamatergic_Neurons\DGE\wilcox)", winslash = "/", mustWork = FALSE)
-glut_ora_dir <- normalizePath(r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\contains_KDnylike\Glutamatergic_Neurons\ORA)", winslash = "/", mustWork = FALSE)
 
-glut_pathways <- unique(c(
-  "ampa glutamate receptor complex",
-  "AMPA glutamate receptor complex",
-  "ATP synthesis coupled electron transport",
-  "axo-dendritic transport",
-  "axon ensheathment",
-  "chemical synaptic transmission",
-  "citrate cycle (tca cycle)",
-  "gaba synthesis, release, reuptake and degradation",
-  "glutamate receptor binding",
-  "glutamatergic synapse",
-  "glycolytic process through fructose-6-phosphate",
-  "ionotropic glutamate receptor signaling pathway",
-  "NMDA selective glutamate receptor complex",
-  "oxidative phosphorylation",
-  "presynaptic endocytosis",
-  "regulated exocytosis",
-  "synaptic signaling",
-  "synaptic vesicle cycle",
-  "synaptic vesicle priming",
-  "tricarboxylic acid cycle",
-  "vesicle fusion",
-  "vesicle organization"
-))
-
-# ctrl vs E2 (NOTE: DGE file is ctrl_vs_E2, but ORA files are E2_vs_ctrl)
-glut_genes_E2 <- select_pathway_genes_for_volcano(
-  dge_dir = glut_dge_dir,
-  ora_dir = glut_ora_dir,
-  dge_filename = "DGE_E2_vs_ctrl.csv",
-  ora_comparison = "E2_vs_ctrl",
-  my_pathways = glut_pathways,
-  n_up = 5,
-  n_down = 5
+# E2 vs ctrl
+glut_genes_E2 <- c(
+  # Calcium-dependent postsynaptic plasticity
+  "Camk2a", "Nrgn", "Pcp4", "Hpcal4", "Ppp3ca", "Prkcb", "Mapk1",
+  
+  # Dendritic integration
+  "Dlg4", "Shank1", "Homer1",
+  
+  # Postsynaptic glutamate synapse (Dlg4 already included above)
+  "Dlgap1", "Gria1", "Gria2", "Grin1", "Grin2b",
+  
+  # Mitochondrial electron transport chain
+  "mt-Nd1", "mt-Nd2", "mt-Nd3", "mt-Nd4", "mt-Nd5", "mt-Nd6",
+  "mt-Co1", "mt-Co2", "mt-Co3", "mt-Cytb", "mt-Atp6", "mt-Atp8",
+  
+  # Perisomatic inhibitory GABAergic (downregulated)
+  "Slc6a11", "Gad2", "Stxbp1", "Rab3a", "Cplx1", "Hspa8", "Aldh5a1"
 )
 
 volcano_glut_E2 <- make_volcano_with_pathway_genes(
-  dge_file = file.path(glut_dge_dir, "DGE_E2_vs_ctrl.csv"),
+  file.path(glut_dge_dir, "DGE_E2_vs_ctrl.csv"),  # Remove "dge_file ="
   selected_genes = glut_genes_E2,
-  title = "Glutamatergic Neurons: E2 vs Ctrl"
+  title = "Glutamatergic Neurons: E2 vs Ctrl",
+  add_top_genes = TRUE,
+  top_n = 10,
+  xlim = c(-1, 1),
+  ylim = c(0, 320)
 )
+volcano_glut_E2
 
 # DHT+E2 vs E2
-glut_genes_DHT <- select_pathway_genes_for_volcano(
-  dge_dir = glut_dge_dir,
-  ora_dir = glut_ora_dir,
-  dge_filename = "DGE_DHT+E2_vs_E2.csv",
-  ora_comparison = "DHT+E2_vs_E2",
-  my_pathways = glut_pathways,
-  n_up = 5,
-  n_down = 5
+glut_genes_DHT <- c(
+  # Downregulated: Postsynaptic glutamate synapse & calcium signaling/plasticity
+  "Dlg4", "Camk2a", "Nrgn", "Grin1", "Grin2b", "Gria1", "Gria2",
+  
+  # Downregulated: mtETC
+  "mt-Nd1", "mt-Co1", "mt-Co3", "mt-Cytb", "mt-Atp6",
+  
+  # Upregulated: Presynaptic vesicle fusion/priming/synchronization
+  "Cplx1", "Rab3a", "Stxbp1", "Snap25", "Dnajc5", "Hspa8",
+  
+  # Upregulated: Axon stabilization
+  "Vamp1", "Slc17a6", "Kcnc3", "Plp1", "Apod", "Cryab", "Car2", "Nefm",
+  
+  # Upregulated: Glycolysis and TCA cycle
+  "Pfkm", "Eno2", "Pkm", "Ldha", "Idh1", "Mdh1", "Cs"
 )
 
 volcano_glut_DHT <- make_volcano_with_pathway_genes(
-  dge_file = file.path(glut_dge_dir, "DGE_DHT+E2_vs_E2.csv"),
+  file.path(glut_dge_dir, "DGE_DHT+E2_vs_E2.csv"),
   selected_genes = glut_genes_DHT,
-  title = "Glutamatergic Neurons: DHT+E2 vs E2"
+  title = "Glutamatergic Neurons: DHT+E2 vs E2",
+  add_top_genes = TRUE,
+  top_n = 10,
+  xlim = c(-1.3, 1.3),
+  ylim = c(0, 350)
 )
+volcano_glut_DHT
 
 # =============================================================================
 # GABAERGIC NEURONS
 # =============================================================================
 
 gaba_dge_dir <- normalizePath(r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\contains_KDnylike\GABAergic_Neurons\DGE\wilcox)", winslash = "/", mustWork = FALSE)
-gaba_ora_dir <- normalizePath(r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\contains_KDnylike\GABAergic_Neurons\ORA)", winslash = "/", mustWork = FALSE)
 
-gaba_pathways <- unique(c(
-  "AMPA glutamate receptor clustering",
-  "astrocytic glutamate-glutamine uptake and metabolism",
-  "astrocyte projection",
-  "atp synthesis coupled electron transport",
-  "canonical glycolysis",
-  "electron transport chain",
-  "gaba synthesis, release, reuptake and degradation",
-  "gaba-ergic synapse",
-  "gamma-aminobutyric acid signaling pathway",
-  "glial cell projection",
-  "glutamate receptor signaling pathway",
-  "glutamate:sodium symporter activity",
-  "glutamatergic synapse",
-  "Glutamatergic synapse",
-  "l-glutamate import across plasma membrane",
-  "L-glutamate transmembrane transport",
-  "nadh metabolic process",
-  "negative regulation of vasculogenesis",
-  "oxidative phosphorylation",
-  "regulation of synaptic transmission, gabaergic",
-  "synapse organization",
-  "synaptic signaling",
-  "synaptic transmission, gabaergic",
-  "trans-synaptic signaling",
-  "tricarboxylic acid cycle",
-  "unblocking of nmda receptors, glutamate binding and activation",
-  "vesicle-mediated transport in synapse"
-))
-
-# ctrl vs E2
-gaba_genes_E2 <- select_pathway_genes_for_volcano(
-  dge_dir = gaba_dge_dir,
-  ora_dir = gaba_ora_dir,
-  dge_filename = "DGE_E2_vs_ctrl.csv",
-  ora_comparison = "E2_vs_ctrl",
-  my_pathways = gaba_pathways,
-  n_up = 5,
-  n_down = 5
+# E2 vs ctrl
+gaba_genes_E2 <- c(
+  # Upregulated: Postsynaptic glutamate processing
+  "Camk2a", "Camk2n1", "Dlg4",
+  
+  # Upregulated: Astrocyte glutamate-glutamine handling
+  "Slc1a2", "Slc1a3", "Glul",
+  
+  # Upregulated: mtETC
+  "mt-Atp6", "mt-Atp8", "mt-Co1", "mt-Co3", "mt-Nd4l", "mt-Nd5",
+  
+  # Downregulated: Presynaptic vesicle release
+  "Cplx1", "Snap25", "Syp", "Vamp1",
+  
+  # Downregulated: Presynaptic glutamatergic input
+  "Slc17a7", "Slc17a6", "Grm1",
+  
+  # Downregulated: High excitability ion channels
+  "Kcnc1", "Kcnc3", "Scn8a", "Atp1a3"
 )
 
 volcano_gaba_E2 <- make_volcano_with_pathway_genes(
-  dge_file = file.path(gaba_dge_dir, "DGE_E2_vs_ctrl.csv"),
+  file.path(gaba_dge_dir, "DGE_E2_vs_ctrl.csv"),
   selected_genes = gaba_genes_E2,
-  title = "GABAergic Neurons: E2 vs Ctrl"
+  title = "GABAergic Neurons: E2 vs Ctrl",
+  add_top_genes = TRUE,
+  top_n = 10,
+  xlim = c(-1, 1),
+  ylim = c(0, 160)
 )
+volcano_gaba_E2
 
 # DHT+E2 vs E2
-gaba_genes_DHT <- select_pathway_genes_for_volcano(
-  dge_dir = gaba_dge_dir,
-  ora_dir = gaba_ora_dir,
-  dge_filename = "DGE_DHT+E2_vs_E2.csv",
-  ora_comparison = "DHT+E2_vs_E2",
-  my_pathways = gaba_pathways,
-  n_up = 5,
-  n_down = 5
+gaba_genes_DHT <- c(
+  # Upregulated: Presynaptic vesicle release
+  "Snap25", "Stxbp1", "Cplx1", "Rab3a", "Syt1", "Vamp1",
+  
+  # Upregulated: Presynaptic GABAergic transmission
+  "Car2", "Gabrb2", "Slc38a1", "Gabra1", "Kif5b",
+  
+  # Upregulated: Glycolysis
+  "Pfkm", "Pkm", "Pgam1", "Eno2",
+  
+  # Upregulated: TCA cycle
+  "Ogdh", "Idh3a", "Mdh1",
+  
+  # Upregulated: Nuclear-encoded ETC (nETC)
+  "Cox6a1", "Ndufa4", "Ndufa8", "Ndufb10", "Ndufb7", "Ndufc2", "Sdha", "Uqcrc1", "Uqcrfs1",
+  
+  # Downregulated: Postsynaptic glutamatergic synapse
+  "Camk2a", "Dlg4", "Shank3",
+  
+  # Downregulated: mtETC
+  "mt-Atp6", "mt-Co1", "mt-Co3", "mt-Nd1", "mt-Nd5"
 )
 
 volcano_gaba_DHT <- make_volcano_with_pathway_genes(
-  dge_file = file.path(gaba_dge_dir, "DGE_DHT+E2_vs_E2.csv"),
+  file.path(gaba_dge_dir, "DGE_DHT+E2_vs_E2.csv"),
   selected_genes = gaba_genes_DHT,
-  title = "GABAergic Neurons: DHT+E2 vs E2"
+  title = "GABAergic Neurons: DHT+E2 vs E2",
+  add_top_genes = TRUE,
+  top_n = 10,
+  xlim = c(-1, 1),
+  ylim = c(0, 270)
 )
+volcano_gaba_DHT
+
+# =============================================================================
+# KNDY NEURONS - VOLCANO PLOTS
+# =============================================================================
+kndy_dge_dir <- normalizePath(r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\contains_KDnylike\Tac2_Pdyn_neurons_KNDy_like_\DGE\wilcox)", winslash = "/", mustWork = FALSE)
+
+# E2 vs ctrl
+kndy_genes_E2 <- c("Tac2", "mt-ND1", "Hcrt", "Avp")
+
+volcano_kndy_E2 <- make_volcano_with_pathway_genes(
+  file.path(kndy_dge_dir, "DGE_E2_vs_ctrl.csv"),
+  selected_genes = kndy_genes_E2,
+  title = "KNDy Neurons: E2 vs Ctrl",
+  add_top_genes = TRUE,
+  top_n = 10,
+  xlim = c(-7, 7),
+  ylim = c(0, 10)
+)
+volcano_kndy_E2
+
+# DHT+E2 vs E2
+kndy_genes_DHT <- c("Tac2", "Pdyn", "Baiap3", "Hap1", "Gnai1", "Arpc1a", "Wdr6", "Mbp")
+
+volcano_kndy_DHT <- make_volcano_with_pathway_genes(
+  file.path(kndy_dge_dir, "DGE_DHT+E2_vs_E2.csv"),
+  selected_genes = kndy_genes_DHT,
+  title = "KNDy Neurons: DHT+E2 vs E2",
+  add_top_genes = TRUE,
+  top_n = 10,
+  xlim = c(-10, 10),
+  ylim = c(0, 10)
+)
+volcano_kndy_DHT
 
 # =============================================================================
 # POMC NEURONS - VOLCANO PLOTS
 # =============================================================================
 
 pomc_dge_dir <- normalizePath(r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\contains_KDnylike\POMC_Neurons_ARC_\DGE\wilcox)", winslash = "/", mustWork = FALSE)
-pomc_ora_dir <- normalizePath(r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\contains_KDnylike\POMC_Neurons_ARC_\ORA)", winslash = "/", mustWork = FALSE)
-
-pomc_pathways <- unique(c(
-  "synaptic vesicle lumen acidification",
-  "cell-cell signaling",
-  "neuropeptide signaling pathway",
-  "oxidative phosphorylation",
-  "Oxidative phosphorylation",
-  "structural constituent of cytoskeleton",
-  "astrocyte end-foot",
-  "V1B vasopressin receptor binding",
-  "aggressive behavior",
-  "positive regulation of Schwann cell proliferation",
-  "fructose 1,6-bisphosphate metabolic process",
-  "opioid peptide activity",
-  "fructose-bisphosphate aldolase activity",
-  "synaptic vesicle cycle",
-  "synaptic vesicle maturation",
-  "synaptic vesicle priming",
-  "calcium ion transmembrane transport",
-  "calcium-ion regulated exocytosis"
-))
 
 # E2 vs ctrl
-pomc_genes_E2 <- select_pathway_genes_for_volcano(
-  dge_dir = pomc_dge_dir,
-  ora_dir = pomc_ora_dir,
-  dge_filename = "DGE_E2_vs_ctrl.csv",
-  ora_comparison = "E2_vs_ctrl",
-  my_pathways = pomc_pathways,
-  n_up = 5,
-  n_down = 5
+pomc_genes_E2 <- c(
+  # Mitochondrial genes
+  "mt-Atp6", "mt-Atp8", "mt-Co1", "mt-Co2", "mt-Co3", "mt-Cytb", 
+  "mt-Nd1", "mt-Nd2", "mt-Nd3", "mt-Nd4", "mt-Nd4l", "mt-Nd5",
+  # Tac2/Cartpt-associated and Ca2+ signaling
+  "Tac2", "Cartpt", "Calm2", "Scn1b",
+  # V-ATPase subunits and fusion components
+  "Atp6v1a", "Atp6v1b2", "Atp6v1c1", "Atp6v1f", "Stxbp1",
+  # Cytoskeletal transport
+  "Tuba1a", "Tuba1b", "Tubb2a",
+  # Astrocytic endfeet and glycolytic
+  "Gfap", "Sparc", "Aldoc",
+  # Peptidergic fiber-associated
+  "Avp", "Penk"
 )
 
 volcano_pomc_E2 <- make_volcano_with_pathway_genes(
-  dge_file = file.path(pomc_dge_dir, "DGE_E2_vs_ctrl.csv"),
+  file.path(pomc_dge_dir, "DGE_E2_vs_ctrl.csv"),
   selected_genes = pomc_genes_E2,
-  title = "POMC Neurons: E2 vs Ctrl"
+  title = "POMC Neurons: E2 vs Ctrl",
+  add_top_genes = TRUE,
+  top_n = 10,
+  xlim = c(-1.3, 1.3),
+  ylim = c(0, 25)
 )
+volcano_pomc_E2
 
 # DHT+E2 vs E2
-pomc_genes_DHT <- select_pathway_genes_for_volcano(
-  dge_dir = pomc_dge_dir,
-  ora_dir = pomc_ora_dir,
-  dge_filename = "DGE_DHT+E2_vs_E2.csv",
-  ora_comparison = "DHT+E2_vs_E2",
-  my_pathways = pomc_pathways,
-  n_up = 5,
-  n_down = 5
+pomc_genes_DHT <- c(
+  # Core POMC output genes
+  "Pomc", "Cartpt", "Vgf",
+  # Mitochondrial OXPHOS
+  "mt-Co1", "mt-Atp6",
+  # V-ATPase subunits
+  "Atp6v1a", "Atp6v1b2", "Atp6v1c1", "Atp6v1f",
+  # Presynaptic fusion components
+  "Stxbp1", "Rab3c", "Syn1", "Cplx1", "Vamp1", "Snap25",
+  # Membrane excitability and Ca2+ handling
+  "Scn1b", "Hcn2", "Atp2b1", "Camk2n1",
+  # Cytoskeletal and neurite-supporting
+  "Ncdn", "Ndrg4", "Rtn4", "Stmn1", "Tubb2a",
+  # Astrocytic endfeet and glycolytic
+  "Gfap", "Sparc", "Aldoc"
 )
 
 volcano_pomc_DHT <- make_volcano_with_pathway_genes(
-  dge_file = file.path(pomc_dge_dir, "DGE_DHT+E2_vs_E2.csv"),
+  file.path(pomc_dge_dir, "DGE_DHT+E2_vs_E2.csv"),
   selected_genes = pomc_genes_DHT,
-  title = "POMC Neurons: DHT+E2 vs E2"
+  title = "POMC Neurons: DHT+E2 vs E2",
+  add_top_genes = TRUE,
+  top_n = 10,
+  xlim = c(-5, 5),
+  ylim = c(0, 120)
 )
+volcano_pomc_DHT
+
+# =============================================================================
+# AGRP NEURONS - VOLCANO PLOTS
+# =============================================================================
+
+agrp_dge_dir <- normalizePath(r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\contains_KDnylike\AgRP_Neurons_ARC_\DGE\wilcox)", winslash = "/", mustWork = FALSE)
+
+# E2 vs ctrl
+agrp_genes_E2 <- c(
+  # Mitochondrial OXPHOS
+  "mt-Nd5", "mt-Co1",
+  # Excitatory peptidergic tone (POMC and KNDy fibers)
+  "Cartpt", "Tac2"
+)
+
+volcano_agrp_E2 <- make_volcano_with_pathway_genes(
+  file.path(agrp_dge_dir, "DGE_E2_vs_ctrl.csv"),
+  selected_genes = agrp_genes_E2,
+  title = "AgRP Neurons: E2 vs Ctrl",
+  add_top_genes = TRUE,
+  top_n = 10,
+  xlim = c(-3, 3),
+  ylim = c(0, 10)
+)
+volcano_agrp_E2
+
+# DHT+E2 vs E2
+agrp_genes_DHT <- c(
+  # Mitochondrial OXPHOS
+  "mt-Nd5", "mt-Co1",
+  # POMC fiber excitatory tone
+  "Cartpt",
+  # Glutamatergic presynaptic fibers
+  "Slc17a6",
+  # Oxytocinergic/vasopressinergic (PVN/SON)
+  "Oxt", "Avp",
+  # POMC-derived processes
+  "Pomc",
+  # Astrocyte/glia signature
+  "Gfap", "Clu", "Mobp", "Plp1", "C4b",
+  # AgRP-intrinsic activated state (neuronal activity, Ca2+ plasticity, structural remodeling, mitochondrial support)
+  "Rtn4", "Calm2", "Ncdn", "Chchd2"
+)
+
+volcano_agrp_DHT <- make_volcano_with_pathway_genes(
+  file.path(agrp_dge_dir, "DGE_DHT+E2_vs_E2.csv"),
+  selected_genes = agrp_genes_DHT,
+  title = "AgRP Neurons: DHT+E2 vs E2",
+  add_top_genes = TRUE,
+  top_n = 10,
+  xlim = c(-10, 10),
+  ylim = c(0, 25)
+)
+volcano_agrp_DHT
+
+# =============================================================================
+# Astrocytes NEURONS - VOLCANO PLOTS
+# =============================================================================
+
+astro_dge_dir <- normalizePath(r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\contains_KDnylike\Astrocytes\DGE\wilcox)", winslash = "/", mustWork = FALSE)
+
+# E2 vs ctrl
+astro_genes_E2 <- c(
+  # Mitochondrial-encoded ETC
+  "mt-Cytb", "mt-Co1", "mt-Co2", "mt-Co3", "mt-Nd1", "mt-Nd3", "mt-Nd4l", "mt-Nd5", "mt-Nd6",
+  # Glutamate clearance and recycling
+  "Slc1a2", "Slc1a3", "Glul",
+  # Metabolic/coupling genes
+  "Aldoc", "Ucp2", "Aqp4", "Gja1",
+  # Presynaptic/neurite transcripts (captured within astrocyte segments)
+  "Vamp1", "Snap25", "Stxbp1", "Dnm1", "Bin1"
+)
+
+volcano_astro_E2 <- make_volcano_with_pathway_genes(
+  file.path(astro_dge_dir, "DGE_E2_vs_ctrl.csv"),
+  selected_genes = astro_genes_E2,
+  title = "Astrocytes: E2 vs Ctrl",
+  add_top_genes = TRUE,
+  top_n = 10,
+  xlim = c(-1, 1),
+  ylim = c(0, 100)
+)
+volcano_astro_E2
+
+# DHT+E2 vs E2
+astro_genes_DHT <- c(
+  # Mitochondrial-encoded ETC
+  "mt-Cytb", "mt-Co1", "mt-Co2", "mt-Co3", "mt-Nd1", "mt-Nd3", "mt-Nd4l", "mt-Nd5", "mt-Nd6",
+  # Glutamate uptake and recycling
+  "Slc1a2", "Slc1a3", "Glul",
+  # Metabolic support
+  "Aldoc", "Ucp2", "Aqp4", "Gja1",
+  # Presynaptic vesicle cycling and neuritic transcripts
+  "Vamp1", "Snap25", "Stxbp1", "Dnm1", "Bin1"
+)
+
+volcano_astro_DHT <- make_volcano_with_pathway_genes(
+  file.path(astro_dge_dir, "DGE_DHT+E2_vs_E2.csv"),
+  selected_genes = astro_genes_DHT,
+  title = "Astrocytes: DHT+E2 vs E2",
+  add_top_genes = TRUE,
+  top_n = 10,
+  xlim = c(-1, 1),
+  ylim = c(0, 100)
+)
+volcano_astro_DHT
+
 
 # =============================================================================
 # VIEW AND SAVE
@@ -6255,6 +6564,8 @@ volcano_gaba_E2
 volcano_gaba_DHT
 volcano_pomc_E2
 volcano_pomc_DHT
+volcano_kndy_E2
+volcano_kndy_DHT
 
 output_dir <- normalizePath(r"(C:\Users\mqadir\Box\FMJ lab\2. Papers\PCOS manuscript\Spatial_ORA_DGE\Plotting data)", winslash = "/", mustWork = FALSE)
 ggsave(file.path(output_dir, "Volcano_Glutamatergic_E2_vs_ctrl.pdf"), volcano_glut_E2, width = 10, height = 8)
@@ -6263,4 +6574,836 @@ ggsave(file.path(output_dir, "Volcano_GABAergic_E2_vs_ctrl.pdf"), volcano_gaba_E
 ggsave(file.path(output_dir, "Volcano_GABAergic_DHT+E2_vs_E2.pdf"), volcano_gaba_DHT, width = 10, height = 8)
 ggsave(file.path(output_dir, "Volcano_POMC_E2_vs_ctrl.pdf"), volcano_pomc_E2, width = 10, height = 8)
 ggsave(file.path(output_dir, "Volcano_POMC_DHT+E2_vs_E2.pdf"), volcano_pomc_DHT, width = 10, height = 8)
+ggsave(file.path(output_dir, "Volcano_KNDy_E2_vs_ctrl.pdf"), volcano_kndy_E2, width = 10, height = 8)
+ggsave(file.path(output_dir, "Volcano_KNDy_DHT+E2_vs_E2.pdf"), volcano_kndy_DHT, width = 10, height = 8)
+ggsave(file.path(output_dir, "Volcano_AgRP_E2_vs_ctrl.pdf"), volcano_agrp_E2, width = 10, height = 8)
+ggsave(file.path(output_dir, "Volcano_AgRP_DHT+E2_vs_E2.pdf"), volcano_agrp_DHT, width = 10, height = 8)
+ggsave(file.path(output_dir, "Volcano_Astrocytes_E2_vs_ctrl.pdf"), volcano_astro_E2, width = 10, height = 8)
+ggsave(file.path(output_dir, "Volcano_Astrocytes_DHT+E2_vs_E2.pdf"), volcano_astro_DHT, width = 10, height = 8)
+
+# =============================================================================
+# COMPLETE WORKING CODE - MODULE SCORES
+# =============================================================================
+merged_filt <- qread(r"(F:/Mouse Brain-Fahd/Bioinformatics Core/visium_analysis_output/objects/merged_filt_KNDy_reclassified.qs)")
+
+
+library(Seurat)
+library(ggplot2)
+library(dplyr)
+library(rstatix)
+
+# ============================================================================
+# FUNCTION 1: Add Module Score
+# ============================================================================
+
+add_custom_module_score <- function(seurat_obj, gene_list, module_name, ctrl = 50) {
+  
+  # Add module score
+  seurat_obj <- AddModuleScore(
+    object = seurat_obj,
+    features = list(gene_list),
+    name = module_name,
+    ctrl = ctrl
+  )
+  
+  # Rename to remove the "1" suffix that AddModuleScore adds
+  colnames(seurat_obj@meta.data)[ncol(seurat_obj@meta.data)] <- module_name
+  
+  cat("Module score added:", module_name, "\n")
+  
+  return(seurat_obj)
+}
+
+# ============================================================================
+# FUNCTION 2: Statistical Analysis Across Conditions for a Specific Cell Type
+# ============================================================================
+
+analyze_module_by_celltype <- function(seurat_obj, 
+                                       module_name, 
+                                       celltype_column = "cell_type_KNDy_like",
+                                       celltype_value,
+                                       condition_column = "treatment",
+                                       save_stats = NULL,
+                                       save_fc = NULL,
+                                       save_summary = NULL,
+                                       save_plot = NULL,
+                                       plot_width = 8,
+                                       plot_height = 6,
+                                       violin_colors = NULL) {
+  
+  # Filter for specific cell type
+  cell_data <- seurat_obj@meta.data[seurat_obj@meta.data[[celltype_column]] == celltype_value, ]
+  
+  # Check if we have data
+  if(nrow(cell_data) == 0) {
+    stop(paste("No cells found for cell type:", celltype_value))
+  }
+  
+  # Extract data
+  plot_data <- data.frame(
+    score = cell_data[[module_name]],
+    condition = cell_data[[condition_column]]
+  )
+  
+  # Remove NA values
+  plot_data <- plot_data[complete.cases(plot_data), ]
+  
+  # Check if we have enough data per condition
+  condition_counts <- table(plot_data$condition)
+  cat("\nCell counts per condition:\n")
+  print(condition_counts)
+  
+  if(any(condition_counts < 2)) {
+    warning("Some conditions have fewer than 2 cells. Statistical tests may fail.")
+  }
+  
+  # Perform pairwise Wilcoxon tests with FDR correction
+  stat_test <- plot_data %>%
+    wilcox_test(score ~ condition) %>%
+    adjust_pvalue(method = "fdr") %>%
+    add_significance("p.adj")
+  
+  # Calculate fold changes and mean differences
+  condition_levels <- unique(plot_data$condition)
+  fc_results <- data.frame()
+  
+  for (i in 1:(length(condition_levels)-1)) {
+    for (j in (i+1):length(condition_levels)) {
+      cond1 <- condition_levels[i]
+      cond2 <- condition_levels[j]
+      
+      mean1 <- mean(plot_data$score[plot_data$condition == cond1], na.rm = TRUE)
+      mean2 <- mean(plot_data$score[plot_data$condition == cond2], na.rm = TRUE)
+      
+      fc_results <- rbind(fc_results, data.frame(
+        comparison = paste0(cond2, " vs ", cond1),
+        mean_cond1 = mean1,
+        mean_cond2 = mean2,
+        difference = mean2 - mean1,
+        fold_change = ifelse(mean1 != 0, mean2 / mean1, NA)
+      ))
+    }
+  }
+  
+  # Summary statistics per condition
+  summary_stats <- plot_data %>%
+    group_by(condition) %>%
+    summarise(
+      mean = mean(score, na.rm = TRUE),
+      median = median(score, na.rm = TRUE),
+      sd = sd(score, na.rm = TRUE),
+      n = n()
+    )
+  
+  # Create violin plot
+  p <- ggplot(plot_data, aes(x = condition, y = score, fill = condition)) +
+    geom_violin(trim = FALSE) +
+    geom_jitter(width = 0.2, size = 0.5, color = "black") +
+    theme_classic() +
+    labs(
+      title = paste0(celltype_value, ": ", module_name),
+      x = "Treatment Condition",
+      y = "Module Score"
+    ) +
+    theme(
+      axis.text.x = element_text(angle = 45, hjust = 1),
+      legend.position = "none",
+      plot.title = element_text(size = 12, face = "bold")
+    )
+  
+  # Add colors if provided
+  if(!is.null(violin_colors)) {
+    p <- p + scale_fill_manual(values = violin_colors)
+  } else {
+    p <- p + scale_fill_brewer(palette = "Set2")
+  }
+  
+  # Save outputs if paths are provided
+  if(!is.null(save_stats)) {
+    write.csv(stat_test, save_stats, row.names = FALSE)
+    cat("Statistics saved to:", save_stats, "\n")
+  }
+  
+  if(!is.null(save_fc)) {
+    write.csv(fc_results, save_fc, row.names = FALSE)
+    cat("Fold changes saved to:", save_fc, "\n")
+  }
+  
+  if(!is.null(save_summary)) {
+    write.csv(summary_stats, save_summary, row.names = FALSE)
+    cat("Summary stats saved to:", save_summary, "\n")
+  }
+  
+  if(!is.null(save_plot)) {
+    ggsave(save_plot, p, width = plot_width, height = plot_height)
+    cat("Plot saved to:", save_plot, "\n")
+  }
+  
+  # Return results
+  results <- list(
+    statistical_test = stat_test,
+    fold_changes = fc_results,
+    summary_stats = summary_stats,
+    plot = p,
+    raw_data = plot_data
+  )
+  
+  return(results)
+}
+
+# ============================================================================
+# COMPLETE WORKFLOW
+# ============================================================================
+
+# Create output directory if it doesn't exist
+if(!dir.exists("module_outputs")) {
+  dir.create("module_outputs")
+}
+
+# ----------- ADD AGRP MODULES -----------
+cat("\n=== Adding AgRP Module Scores ===\n")
+
+# E2 vs control
+merged_filt <- add_custom_module_score(merged_filt, c("mt-Nd5", "mt-Co1"), "AgRP_mtOXPHOS")
+merged_filt <- add_custom_module_score(merged_filt, c("Cartpt", "Tac2"), "AgRP_ExcitatoryPeptidergicTone")
+
+# DHT+E2 vs E2
+merged_filt <- add_custom_module_score(merged_filt, c("mt-Nd5", "mt-Co1"), "AgRP_mtOXPHOS_DHT")
+merged_filt <- add_custom_module_score(merged_filt, c("Cartpt"), "AgRP_ExcitatoryPeptidergicTone_DHT")
+merged_filt <- add_custom_module_score(merged_filt, c("Oxt", "Avp"), "AgRP_OxytocinergicVasopressinergicFibers")
+merged_filt <- add_custom_module_score(merged_filt, c("Pomc"), "AgRP_POMCDerivedProcesses")
+merged_filt <- add_custom_module_score(merged_filt, c("Gfap", "Clu", "Mobp", "Plp1", "C4b"), "AgRP_AstrocytesGliaTranscript")
+merged_filt <- add_custom_module_score(merged_filt, c("Slc17a6"), "AgRP_ExcitatoryGlutamatergicPresynapticFibers")
+merged_filt <- add_custom_module_score(merged_filt, c("Rtn4", "Calm2", "Ncdn", "Chchd2"), "AgRP_EnergyDemandingAgRPFasting")
+
+# ----------- ADD KNDY MODULES -----------
+cat("\n=== Adding KNDy Module Scores ===\n")
+
+# E2 vs ctrl
+merged_filt <- add_custom_module_score(merged_filt, c("Tac2"), "KNDy_PulseGenerator")
+merged_filt <- add_custom_module_score(merged_filt, c("Cartpt"), "KNDy_CartptRichFiberApposition")
+merged_filt <- add_custom_module_score(merged_filt, c("mt-Nd1"), "KNDy_mtEncodedTranscript")
+merged_filt <- add_custom_module_score(merged_filt, c("Hcrt", "Avp"), "KNDy_OrexinergicPVNFiberApposition")
+
+# DHT+E2 vs E2
+merged_filt <- add_custom_module_score(merged_filt, c("Baiap3", "Hap1"), "KNDy_RegulatedSecretionTrafficking")
+merged_filt <- add_custom_module_score(merged_filt, c("Gnai1"), "KNDy_GPCRInhibitorySignalingTone")
+merged_filt <- add_custom_module_score(merged_filt, c("Arpc1a"), "KNDy_ActinDependentStructuralRemodeling")
+merged_filt <- add_custom_module_score(merged_filt, c("Wdr6"), "KNDy_GeneralScaffoldProtein")
+merged_filt <- add_custom_module_score(merged_filt, c("Mbp"), "KNDy_MyelinAssociatedTranscript")
+merged_filt <- add_custom_module_score(merged_filt, c("Hcrt", "Avp"), "KNDy_OrexinergicPVNFiberApposition_DHT")
+
+# ============================================================================
+# ANALYZE AGRP MODULES
+# ============================================================================
+
+cat("\n=== Analyzing AgRP Modules ===\n")
+
+agrp_modules <- c(
+  "AgRP_mtOXPHOS",
+  "AgRP_ExcitatoryPeptidergicTone",
+  "AgRP_mtOXPHOS_DHT",
+  "AgRP_ExcitatoryPeptidergicTone_DHT",
+  "AgRP_OxytocinergicVasopressinergicFibers",
+  "AgRP_POMCDerivedProcesses",
+  "AgRP_AstrocytesGliaTranscript",
+  "AgRP_ExcitatoryGlutamatergicPresynapticFibers",
+  "AgRP_EnergyDemandingAgRPFasting"
+)
+
+agrp_results <- list()
+for (module in agrp_modules) {
+  cat("\nAnalyzing:", module, "\n")
+  agrp_results[[module]] <- analyze_module_by_celltype(
+    seurat_obj = merged_filt,
+    module_name = module,
+    celltype_value = "AGRP+ Neurons (ARC)",
+    save_stats = paste0("C:/Users/mqadir/Box/FMJ lab/2. Papers/PCOS manuscript/Spatial_ORA_DGE/Plotting data/MODULES/", module, "_statistics.csv"),
+    save_fc = paste0("C:/Users/mqadir/Box/FMJ lab/2. Papers/PCOS manuscript/Spatial_ORA_DGE/Plotting data/MODULES/", module, "_fold_changes.csv"),
+    save_summary = paste0("C:/Users/mqadir/Box/FMJ lab/2. Papers/PCOS manuscript/Spatial_ORA_DGE/Plotting data/MODULES/", module, "_summary.csv"),
+    save_plot = paste0("C:/Users/mqadir/Box/FMJ lab/2. Papers/PCOS manuscript/Spatial_ORA_DGE/Plotting data/MODULES/", module, "_violin.pdf"),
+    plot_width = 10,
+    plot_height = 8,
+    violin_colors = c("#E64B35", "#4DBBD5", "#00A087", "#3C5488")
+  )
+}
+
+library(gridExtra)
+
+# Create summary PDF with 2 rows x 5 columns on ONE PAGE
+plot_list <- lapply(agrp_modules, function(m) agrp_results[[m]]$plot)
+
+pdf("C:/Users/mqadir/Box/FMJ lab/2. Papers/PCOS manuscript/Spatial_ORA_DGE/Plotting data/MODULES/AgRP_ALL_MODULES_SUMMARY.pdf", width = 25, height = 10)
+grid.arrange(grobs = plot_list, nrow = 2, ncol = 5)
+dev.off()
+
+# ============================================================================
+# ANALYZE KNDY MODULES
+# ============================================================================
+
+cat("\n=== Analyzing KNDy Modules ===\n")
+
+kndy_modules <- c(
+  "KNDy_PulseGenerator",
+  "KNDy_CartptRichFiberApposition",
+  "KNDy_mtEncodedTranscript",
+  "KNDy_OrexinergicPVNFiberApposition",
+  "KNDy_RegulatedSecretionTrafficking",
+  "KNDy_GPCRInhibitorySignalingTone",
+  "KNDy_ActinDependentStructuralRemodeling",
+  "KNDy_GeneralScaffoldProtein",
+  "KNDy_MyelinAssociatedTranscript",
+  "KNDy_OrexinergicPVNFiberApposition_DHT"
+)
+
+kndy_results <- list()
+for (module in kndy_modules) {
+  cat("\nAnalyzing:", module, "\n")
+  kndy_results[[module]] <- analyze_module_by_celltype(
+    seurat_obj = merged_filt,
+    module_name = module,
+    celltype_value = "Tac2+/Pdyn+ neurons (KNDy-like)",
+    save_stats = paste0("C:/Users/mqadir/Box/FMJ lab/2. Papers/PCOS manuscript/Spatial_ORA_DGE/Plotting data/MODULES/", module, "_statistics.csv"),
+    save_fc = paste0("C:/Users/mqadir/Box/FMJ lab/2. Papers/PCOS manuscript/Spatial_ORA_DGE/Plotting data/MODULES/", module, "_fold_changes.csv"),
+    save_summary = paste0("C:/Users/mqadir/Box/FMJ lab/2. Papers/PCOS manuscript/Spatial_ORA_DGE/Plotting data/MODULES/", module, "_summary.csv"),
+    save_plot = paste0("C:/Users/mqadir/Box/FMJ lab/2. Papers/PCOS manuscript/Spatial_ORA_DGE/Plotting data/MODULES/", module, "_violin.pdf"),
+    plot_width = 10,
+    plot_height = 8,
+    violin_colors = c("#E64B35", "#4DBBD5", "#00A087", "#3C5488")
+  )
+}
+
+# Create summary PDF with 2 rows x 5 columns on ONE PAGE
+library(gridExtra)
+kndy_plot_list <- lapply(kndy_modules, function(m) kndy_results[[m]]$plot)
+
+pdf("C:/Users/mqadir/Box/FMJ lab/2. Papers/PCOS manuscript/Spatial_ORA_DGE/Plotting data/MODULES/KNDy_ALL_MODULES_SUMMARY.pdf", width = 25, height = 10)
+grid.arrange(grobs = kndy_plot_list, nrow = 2, ncol = 5)
+dev.off()
+
+# ============================================================================
+# SUMMARY
+# ============================================================================
+
+cat("\n" , rep("=", 70), "\n", sep="")
+cat("=== ANALYSIS COMPLETE ===\n")
+cat(rep("=", 70), "\n", sep="")
+cat("\nAll module scores have been added to merged_filt@meta.data\n")
+cat("\nOutput files saved to: module_outputs/\n")
+cat("  - Individual module statistics, fold changes, summaries, and plots\n")
+cat("  - AgRP_ALL_statistics.csv (combined)\n")
+cat("  - AgRP_ALL_fold_changes.csv (combined)\n")
+cat("  - KNDy_ALL_statistics.csv (combined)\n")
+cat("  - KNDy_ALL_fold_changes.csv (combined)\n")
+cat("\nTotal modules added:\n")
+cat("  - AgRP:", length(agrp_modules), "modules\n")
+cat("  - KNDy:", length(kndy_modules), "modules\n")
+cat(rep("=", 70), "\n", sep="")
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# FUNCTION 1: RUN DESEQ2 AND ORA ANALYSIS
+# ══════════════════════════════════════════════════════════════════════════
+
+run_bulk_dht_analysis <- function(
+    count_file,
+    output_dir = "DHT_Analysis",
+    pval_cutoff = 0.05,
+    lfc_cutoff = 0,
+    organism = "mmusculus",
+    use_padj = FALSE
+) {
+  
+  cat("\n════════════════════════════════════════════════════════════════\n")
+  cat("BULK RNA-SEQ: DHT vs VEH ANALYSIS\n")
+  cat("════════════════════════════════════════════════════════════════\n\n")
+  
+  cat("Loading count data...\n")
+  counts <- read.delim(count_file, header = TRUE, row.names = 1, sep = "\t")
+  
+  if ("id" %in% colnames(counts)) {
+    counts <- counts[, -which(colnames(counts) == "id")]
+  }
+  
+  cat("✓ Data loaded:\n")
+  cat("  Genes:", nrow(counts), "\n")
+  cat("  Samples:", ncol(counts), "\n\n")
+  
+  sample_names <- colnames(counts)
+  condition <- ifelse(grepl("^DHT", sample_names), "DHT", "Veh")
+  
+  coldata <- data.frame(
+    sample = sample_names,
+    condition = factor(condition, levels = c("Veh", "DHT")),
+    row.names = sample_names
+  )
+  
+  cat("Sample information:\n")
+  print(coldata)
+  cat("\n")
+  
+  cat("Filtering low-count genes...\n")
+  keep <- rowSums(counts >= 10) >= 2
+  counts_filt <- counts[keep, ]
+  cat("  Before:", nrow(counts), "| After:", nrow(counts_filt), "\n\n")
+  
+  cat("Creating DESeq2 object and running analysis...\n")
+  dds <- DESeqDataSetFromMatrix(
+    countData = counts_filt,
+    colData = coldata,
+    design = ~ condition
+  )
+  
+  dds <- DESeq(dds)
+  
+  cat("Extracting results using pvalue...\n")
+  
+  res <- results(dds, contrast = c("condition", "DHT", "Veh"))
+  res_df <- as.data.frame(res) %>%
+    mutate(gene = rownames(res)) %>%
+    filter(!is.na(pvalue)) %>%
+    arrange(pvalue)
+  
+  res_df$linear_FC <- ifelse(res_df$log2FoldChange >= 0,
+                             2^res_df$log2FoldChange,
+                             -1 / (2^abs(res_df$log2FoldChange)))
+  
+  cat("✓ DESeq2 complete\n")
+  cat("  Significant (pvalue < ", pval_cutoff, "): ", 
+      sum(res_df$pvalue < pval_cutoff, na.rm = TRUE), "\n\n", sep = "")
+  
+  dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+  dge_dir <- file.path(output_dir, "DGE")
+  ora_dir <- file.path(output_dir, "ORA")
+  dir.create(dge_dir, showWarnings = FALSE)
+  dir.create(ora_dir, showWarnings = FALSE)
+  
+  dge_file <- file.path(dge_dir, "DEG_DHT_vs_Veh.csv")
+  write.csv(res_df, dge_file, row.names = FALSE)
+  cat("✓ Saved DGE:", dge_file, "\n\n")
+  
+  cat("Running ORA using pvalue <", pval_cutoff, "...\n")
+  
+  up_genes <- res_df %>%
+    filter(pvalue < pval_cutoff & log2FoldChange > lfc_cutoff) %>%
+    pull(gene)
+  
+  down_genes <- res_df %>%
+    filter(pvalue < pval_cutoff & log2FoldChange < -lfc_cutoff) %>%
+    pull(gene)
+  
+  cat("  UP:", length(up_genes), "| DOWN:", length(down_genes), "\n")
+  
+  # UP GENES ORA
+  if (length(up_genes) >= 5) {
+    cat("  Running ORA UP...\n")
+    tryCatch({
+      ora_up <- gost(
+        query = up_genes,
+        organism = organism,
+        sources = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC")
+      )
+      
+      if (!is.null(ora_up$result) && nrow(ora_up$result) > 0) {
+        # Convert to proper data frame and handle list columns
+        ora_up_df <- as.data.frame(ora_up$result)
+        
+        # Convert any list columns to character
+        for (col in names(ora_up_df)) {
+          if (is.list(ora_up_df[[col]])) {
+            ora_up_df[[col]] <- sapply(ora_up_df[[col]], function(x) {
+              if (is.null(x)) return("")
+              paste(x, collapse = ",")
+            })
+          }
+        }
+        
+        write.csv(ora_up_df, file.path(ora_dir, "ORA_UP_DHT_vs_Veh.csv"), row.names = FALSE)
+        cat("    ✓", nrow(ora_up_df), "enriched terms\n")
+      } else {
+        cat("    - No enriched terms\n")
+      }
+    }, error = function(e) {
+      cat("    ⚠ ORA failed:", as.character(e$message), "\n")
+    })
+  }
+  
+  # DOWN GENES ORA
+  if (length(down_genes) >= 5) {
+    cat("  Running ORA DOWN...\n")
+    tryCatch({
+      ora_down <- gost(
+        query = down_genes,
+        organism = organism,
+        sources = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC")
+      )
+      
+      if (!is.null(ora_down$result) && nrow(ora_down$result) > 0) {
+        # Convert to proper data frame and handle list columns
+        ora_down_df <- as.data.frame(ora_down$result)
+        
+        # Convert any list columns to character
+        for (col in names(ora_down_df)) {
+          if (is.list(ora_down_df[[col]])) {
+            ora_down_df[[col]] <- sapply(ora_down_df[[col]], function(x) {
+              if (is.null(x)) return("")
+              paste(x, collapse = ",")
+            })
+          }
+        }
+        
+        write.csv(ora_down_df, file.path(ora_dir, "ORA_DOWN_DHT_vs_Veh.csv"), row.names = FALSE)
+        cat("    ✓", nrow(ora_down_df), "enriched terms\n")
+      } else {
+        cat("    - No enriched terms\n")
+      }
+    }, error = function(e) {
+      cat("    ⚠ ORA failed:", as.character(e$message), "\n")
+    })
+  }
+  
+  cat("\n✓ ANALYSIS COMPLETE\n\n")
+  
+  return(list(
+    results = res_df,
+    dds = dds,
+    pval_col = "pvalue",
+    pval_cutoff = pval_cutoff,
+    lfc_cutoff = lfc_cutoff,
+    output_dir = output_dir
+  ))
+}
+
+# ══════════════════════════════════════════════════════════════════════════
+# FUNCTION 2: PLOT VOLCANO FROM RESULTS
+# ══════════════════════════════════════════════════════════════════════════
+
+plot_bulk_volcano <- function(
+    analysis_results,
+    gene_volcano = NULL,
+    top_n_genes = 10,
+    xlim = NULL,
+    ylim = NULL,
+    title = "DHT vs Veh"
+) {
+  
+  require(ggplot2)
+  require(ggrepel)
+  require(dplyr)
+  
+  cat("\n════════════════════════════════════════════════════════════════\n")
+  cat("CREATING VOLCANO PLOT\n")
+  cat("════════════════════════════════════════════════════════════════\n\n")
+  
+  res_df <- analysis_results$results
+  pval_col <- analysis_results$pval_col
+  pval_cutoff <- analysis_results$pval_cutoff
+  lfc_cutoff <- analysis_results$lfc_cutoff
+  
+  # Prepare volcano data
+  volcano_data <- res_df %>%
+    mutate(
+      neg_log10_pval = -log10(!!sym(pval_col)),
+      significant = !!sym(pval_col) < pval_cutoff,
+      direction = case_when(
+        log2FoldChange > lfc_cutoff & significant ~ "Up",
+        log2FoldChange < -lfc_cutoff & significant ~ "Down",
+        TRUE ~ "NS"
+      )
+    )
+  
+  # Handle Inf values
+  min_pval <- .Machine$double.xmin
+  volcano_data <- volcano_data %>%
+    mutate(
+      neg_log10_pval = ifelse(is.infinite(neg_log10_pval), -log10(min_pval), neg_log10_pval)
+    )
+  
+  cat("Data ranges:\n")
+  cat("  X (log2FC):", round(range(volcano_data$log2FoldChange, na.rm = TRUE), 2), "\n")
+  cat("  Y (-log10 p):", round(range(volcano_data$neg_log10_pval, na.rm = TRUE), 2), "\n\n")
+  
+  # Determine genes to label
+  if (!is.null(gene_volcano) && length(gene_volcano) > 0) {
+    cat("Labeling", length(gene_volcano), "custom genes\n")
+    genes_to_label <- gene_volcano
+  } else {
+    cat("Labeling top", top_n_genes, "genes by", pval_col, "\n")
+    genes_to_label <- volcano_data %>%
+      filter(significant) %>%
+      arrange(!!sym(pval_col)) %>%
+      head(top_n_genes) %>%
+      pull(gene)
+  }
+  
+  volcano_data <- volcano_data %>%
+    mutate(
+      label = ifelse(gene %in% genes_to_label, gene, NA),
+      is_labeled = gene %in% genes_to_label
+    )
+  
+  color_map <- c("Up" = "#C64545", "Down" = "#4682B4", "NS" = "grey70")
+  
+  p <- ggplot(volcano_data, aes(x = log2FoldChange, y = neg_log10_pval)) +
+    geom_point(aes(color = direction), size = 1.5, alpha = 0.6) +
+    geom_point(data = volcano_data %>% filter(is_labeled), 
+               aes(fill = direction),
+               color = "black",
+               size = 2.5,
+               alpha = 0.8,
+               shape = 21,
+               stroke = 0.8) +
+    scale_color_manual(values = color_map, name = "Regulation",
+                       breaks = c("Up", "Down", "NS"),
+                       labels = c("Upregulated", "Downregulated", "Not Significant")) +
+    scale_fill_manual(values = color_map, guide = "none") +
+    geom_vline(xintercept = c(-lfc_cutoff, lfc_cutoff), linetype = "dashed", color = "grey30") +
+    geom_hline(yintercept = -log10(pval_cutoff), linetype = "dashed", color = "grey30") +
+    geom_text_repel(
+      aes(label = label),
+      size = 4.5,
+      color = "black",
+      box.padding = 1,
+      point.padding = 0.8,
+      segment.color = "black",
+      segment.size = 0.4,
+      max.overlaps = Inf,
+      min.segment.length = 0.1,
+      direction = "both",
+      force = 5,
+      force_pull = 0.5,
+      max.iter = 10000,
+      seed = 123,
+      na.rm = TRUE
+    ) +
+    labs(
+      title = title,
+      x = "log2 Fold Change",
+      y = paste0("-log10(", ifelse(analysis_results$pval_col == "padj", "Adjusted ", ""), "P-value)")
+    ) +
+    theme_classic(base_size = 20) +
+    theme(
+      plot.title = element_text(hjust = 0.5, face = "bold", size = 24),
+      axis.title = element_text(size = 22),
+      axis.text = element_text(size = 18),
+      legend.title = element_text(size = 18),
+      legend.text = element_text(size = 16),
+      legend.position = "right"
+    ) +
+    scale_x_continuous(limits = xlim) +
+    scale_y_continuous(limits = ylim)
+  
+  plot_dir <- file.path(analysis_results$output_dir, "Plots")
+  dir.create(plot_dir, showWarnings = FALSE, recursive = TRUE)
+  
+  volcano_file <- file.path(plot_dir, "Volcano_DHT_vs_Veh.pdf")
+  ggsave(volcano_file, p, width = 12, height = 10)
+  
+  cat("✓ Saved:", volcano_file, "\n\n")
+  
+  return(p)
+}
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# USAGE
+# ══════════════════════════════════════════════════════════════════════════
+
+# Step 1: Run analysis
+results <- run_bulk_dht_analysis(
+  count_file = "C:/Users/mqadir/Box/FMJ lab/2. Papers/PCOS manuscript/ICV_DHT/RawData_Ddrive/abundance.htseq.txt",
+  output_dir = "C:/Users/mqadir/Box/FMJ lab/2. Papers/PCOS manuscript/ICV_DHT/Analysis",
+  pval_cutoff = 0.05,
+  lfc_cutoff = 0,
+  organism = "mmusculus",
+  use_padj = FALSE
+)
+
+# Step 2: Plot volcano with custom settings
+#plot_bulk_volcano(
+#  analysis_results = results,
+#  gene_volcano = c("Kiss1", "Tac2", "Pdyn"),  # Custom genes OR NULL for top N
+#  top_n_genes = 40,
+#  xlim = c(-5, 5),      # Control X axis
+#  ylim = c(0, 20),      # Control Y axis
+#  title = "DHT vs Veh"
+#)
+
+# ══════════════════════════════════════════════════════════════════════════
+# FUNCTION: PLOT SPECIFIC ORA PATHWAYS FROM IMAGE
+# ══════════════════════════════════════════════════════════════════════════
+
+plot_ora_selected_pathways <- function(
+    ora_file_up = NULL,
+    ora_file_down = NULL,
+    output_file = NULL,
+    title = "Enriched Pathways"
+) {
+  
+  require(ggplot2)
+  require(dplyr)
+  require(readr)
+  
+  cat("\n════════════════════════════════════════════════════════════════\n")
+  cat("PLOTTING SELECTED ORA PATHWAYS\n")
+  cat("════════════════════════════════════════════════════════════════\n\n")
+  
+  selected_pathways <- c(
+    "synapse organization",
+    "synaptic signaling",
+    "chemical synaptic transmission",
+    "postsynapse organization",
+    "nervous system development",
+    "neurogenesis",
+    "neuron differentiation",
+    "generation of neurons",
+    "system development",
+    "response to hormone",
+    "response to steroid hormone",
+    "response to endogenous stimulus",
+    "synapse",
+    "postsynapse",
+    "dendrite",
+    "dendritic tree",
+    "glutamatergic synapse",
+    "synaptic membrane",
+    "postsynaptic membrane",
+    "postsynaptic density",
+    "neuron projection",
+    "extracellular matrix",
+    "extracellular space",
+    "protein binding",
+    "structural constituent of synapse",
+    "cytoskeletal protein binding",
+    "ionotropic glutamate receptor binding",
+    "extracellular matrix structural constituent",
+    "glycosaminoglycan binding"
+  )
+  
+  plot_data <- data.frame()
+  
+  if (!is.null(ora_file_up) && file.exists(ora_file_up)) {
+    cat("Loading UP-regulated terms\n")
+    ora_up <- read_csv(ora_file_up, show_col_types = FALSE)
+    if (nrow(ora_up) > 0) {
+      ora_up$direction <- "UP"
+      plot_data <- rbind(plot_data, ora_up)
+    }
+  }
+  
+  if (!is.null(ora_file_down) && file.exists(ora_file_down)) {
+    cat("Loading DOWN-regulated terms\n")
+    ora_down <- read_csv(ora_file_down, show_col_types = FALSE)
+    if (nrow(ora_down) > 0) {
+      ora_down$direction <- "DOWN"
+      plot_data <- rbind(plot_data, ora_down)
+    }
+  }
+  
+  if (nrow(plot_data) == 0) {
+    cat("⚠ No ORA results\n")
+    return(NULL)
+  }
+  
+  cat("✓ Loaded", nrow(plot_data), "total terms\n")
+  
+  filtered_data <- plot_data %>%
+    filter(source != "REAC") %>%
+    filter(sapply(term_name, function(x) {
+      any(sapply(selected_pathways, function(p) grepl(p, x, ignore.case = TRUE)))
+    }))
+  
+  if (nrow(filtered_data) == 0) {
+    cat("⚠ No matching pathways found\n")
+    return(NULL)
+  }
+  
+  cat("✓ Found", nrow(filtered_data), "matching pathways\n\n")
+  
+  filtered_data <- filtered_data %>%
+    arrange(p_value) %>%
+    distinct(term_name, .keep_all = TRUE) %>%
+    head(25) %>%
+    mutate(
+      neg_log10_pval = -log10(p_value),
+      neg_log10_pval_signed = ifelse(direction == "DOWN", -neg_log10_pval, neg_log10_pval),
+      term_display = term_name
+    )
+  
+  # DOWN: smallest to biggest in absolute value (ascending signed: -5, -8, -15)
+  down_data <- filtered_data %>% 
+    filter(direction == "DOWN") %>%
+    arrange(desc(neg_log10_pval_signed))  # least negative first
+  
+  # UP: smallest to biggest (ascending: +3, +5, +10)
+  up_data <- filtered_data %>% 
+    filter(direction == "UP") %>%
+    arrange(neg_log10_pval_signed)  # smallest first
+  
+  # Combine: DOWN first, then UP (so when flipped, UP appears at top)
+  filtered_data <- bind_rows(down_data, up_data)
+  
+  filtered_data$source_label <- factor(filtered_data$source, 
+                                       levels = c("GO:BP", "GO:MF", "GO:CC"),
+                                       labels = c("Biological Process", 
+                                                  "Molecular Function", 
+                                                  "Cellular Component"))
+  
+  filtered_data$term_display <- factor(filtered_data$term_display, 
+                                       levels = filtered_data$term_display)
+  
+  color_map <- c(
+    "Biological Process" = "#D55E00",
+    "Molecular Function" = "#009E73",
+    "Cellular Component" = "#0072B2"
+  )
+  
+  p <- ggplot(filtered_data, aes(x = term_display, y = neg_log10_pval_signed, fill = source_label)) +
+    geom_bar(stat = "identity", width = 0.7) +
+    scale_fill_manual(values = color_map, name = "") +
+    geom_hline(yintercept = 0, color = "black", linewidth = 0.5) +
+    coord_flip() +
+    labs(
+      title = title,
+      x = "",
+      y = "-log(P-val)"
+    ) +
+    theme_classic(base_size = 14) +
+    theme(
+      plot.title = element_text(hjust = 0.5, face = "bold", size = 16),
+      axis.text.y = element_text(size = 9, color = "black"),
+      axis.text.x = element_text(size = 12, color = "black"),
+      axis.title.x = element_text(size = 14, face = "bold"),
+      legend.title = element_blank(),
+      legend.text = element_text(size = 11),
+      legend.position = "top",
+      panel.grid.major.x = element_line(color = "grey90", size = 0.5),
+      plot.margin = margin(10, 10, 10, 50)
+    )
+  
+  if (!is.null(output_file)) {
+    ggsave(output_file, p, width = 10, height = 12)
+    cat("✓ Saved:", output_file, "\n")
+  }
+  
+  return(p)
+}
+
+plot_ora_selected_pathways(
+  ora_file_up = "C:/Users/mqadir/Box/FMJ lab/2. Papers/PCOS manuscript/ICV_DHT/Analysis/ORA/ORA_UP_DHT_vs_Veh.csv",
+  ora_file_down = "C:/Users/mqadir/Box/FMJ lab/2. Papers/PCOS manuscript/ICV_DHT/Analysis/ORA/ORA_DOWN_DHT_vs_Veh.csv",
+  output_file = "C:/Users/mqadir/Box/FMJ lab/2. Papers/PCOS manuscript/ICV_DHT/Analysis/Plots/ORA_Selected_Pathways.pdf",
+  title = "Enriched Pathways: DHT vs Veh"
+)
+
+
+
+
+
+
+
+
+
+
+
 
