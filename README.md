@@ -1,7 +1,6 @@
 # FMJLab Visium HD Spatial Transcriptomics Compendium
 
 **Author:** Fahd Qadir | FMJLab
-**Paper:** "Enter name of paper here"
 **Original code date:** 2022-03-23 | **Environment revision:** 2026-10-26
 **Language / platform:** R (current release) on Windows, plus an isolated R 4.3.3 reader
 
@@ -21,7 +20,7 @@ Analysis code for a Visium HD (8 µm binned) study of the mouse hypothalamus. Th
 9. [Outputs](#9-outputs)
 10. [Reproducibility](#10-reproducibility)
 11. [Troubleshooting](#11-troubleshooting)
-12. [Citation, License, Contact](#12-citation-license-contact)
+12. [Contact](#12-contact)
 
 ---
 
@@ -274,5 +273,6 @@ Key tables:
 
 ---
 
-## 12. Citation, License, Contact
-Fahd qadir (mqadir@tulane.edu)
+## 12. Contact
+
+Fahd Qadir, FMJLab
