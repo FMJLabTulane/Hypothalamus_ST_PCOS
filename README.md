@@ -44,6 +44,7 @@ Analysis code for a Visium HD (8 µm binned) study of the mouse hypothalamus. Th
 
 ---
 
+---
 ## 2. Repository Layout
 FMJLab_Compendium/
 ├── README.md
@@ -70,7 +71,7 @@ FMJLab_Compendium/
 └── outputs/ # plots, objects, tables, logs
 
 text
-
+---
 ---
 
 ## 3. Requirements
