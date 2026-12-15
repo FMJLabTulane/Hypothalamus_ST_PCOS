@@ -1,3 +1,157 @@
+# FMJLab Visium HD Spatial Transcriptomics Compendium
+
+**Author:** Fahd Qadir | FMJLab
+**Paper:** "Enter name of paper here"
+**Original code date:** 2022-03-23 | **Environment revision:** 2026-10-26
+**Language / platform:** R (current release) on Windows, plus an isolated R 4.3.3 reader
+
+Analysis code for a Visium HD (8 µm binned) study of the mouse hypothalamus. The study compares treatment groups (ctrl, E2, DHT, DHTE2), with emphasis on KNDy-like (Tac2/Pdyn/Kiss1) neurons. The compendium covers environment setup, legacy-object conversion, data loading, QC, annotation, composition, regional analysis, DGE, ORA and figure generation.
+
+---
+
+## Table of Contents
+1. [Overview](#1-overview)
+2. [Repository Layout](#2-repository-layout)
+3. [Requirements](#3-requirements)
+4. [Quick Start](#4-quick-start)
+5. [Configuration Switches](#5-configuration-switches)
+6. [Pipeline Modules](#6-pipeline-modules)
+7. [Experimental Design](#7-experimental-design)
+8. [Statistical Methods and Caveats](#8-statistical-methods-and-caveats)
+9. [Outputs](#9-outputs)
+10. [Reproducibility](#10-reproducibility)
+11. [Troubleshooting](#11-troubleshooting)
+12. [Citation, License, Contact](#12-citation-license-contact)
+
+---
+
+## 1. Overview
+
+| Item | Detail |
+|---|---|
+| Platform | 10x Genomics Visium HD, Space Ranger 8 µm square-binned output |
+| Species / tissue | Mouse brain (hypothalamus: ARC, PVN/SON, LHA) |
+| Core object | Seurat object (`merged_filt_KNDy_reclassified`) |
+| Serialization | `.qs2` (current); legacy `.qs` converted once |
+| Groups | ctrl, E2, DHT, DHTE2 |
+| Samples | 4 capture areas covering 5 or more animals (e.g., mice 979, 984, 986, 992, 993, 987, TL982) |
+
+**Design principles**
+- Original `.qs` files are never modified or overwritten.
+- Existing `.qs2` outputs are never overwritten.
+- Legacy `qs` is never installed into the analysis R library.
+- Every step validates inputs and fails with an explicit message.
+- Outputs are written as PDF (vector) and PNG (300–900 dpi).
+
+---
+
+## 2. Repository Layout
+FMJLab_Compendium/
+├── README.md
+├── 00_environment/
+│ └── fmjlab_compendium.R # install / verify / load / qs→qs2
+├── 01_load/
+│ ├── step1_setup_validate.R # paths, file checks, output dirs
+│ ├── step2_inspect_data.R # coordinate-format diagnostics
+│ ├── step3_load_single_sample.R # single-sample test load
+│ └── load_all_samples.R # all binned HD samples → Seurat
+├── 02_annotation_composition/
+│ ├── celltype_composition.R # per-condition / per-mouse composition
+│ ├── marker_dotplots.R # curated marker sets
+│ └── kndy_distribution.R # KNDy-like cell distribution
+├── 03_spatial_visualization/
+│ ├── gene_overlay_rgb.R # two-gene RGB overlay + 2D legend
+│ ├── expression_distribution.R # gene1 / gene2 / co-expression by group
+│ ├── segmentation_plots.R # polygon bin plots
+│ └── lha_multicolor_markers.R # Hcrt, Pmch, Nts, Gal, Cartpt
+├── 04_dge_ora/
+│ ├── pairwise_dge.R # FindMarkers per cell type × contrast
+│ ├── region_dge_pvn.R # PVN polygon-defined DGE
+│ └── ora_go_kegg.R # clusterProfiler / gProfiler ORA
+└── outputs/ # plots, objects, tables, logs
+
+text
+
+---
+
+## 3. Requirements
+
+### Software
+- Windows 10/11 (legacy-reader setup is Windows-only)
+- Current R release, plus **R 4.3.3** as an isolated legacy reader
+- **Rtools** for the current R (GitHub packages) and **Rtools43** (legacy `qs` build)
+- Recommended: 64 GB+ RAM for merged Visium HD objects
+
+### Package groups
+| Group | Packages |
+|---|---|
+| Core single-cell and spatial | Seurat, SeuratObject, harmony, Signac, SoupX, leiden, SeuratWrappers, SingleCellExperiment, SpatialExperiment |
+| QC / doublets | scDblFinder, DoubletFinder, DropletUtils |
+| Serialization | qs2, arrow, hdf5r, BPCells |
+| Trajectory / regulatory | monocle3, cicero, Pando, chromVAR, motifmatchr, TFBSTools, JASPAR2020 |
+| DE / enrichment | DESeq2, limma, edgeR, MAST, glmGamPoi, clusterProfiler, DOSE, gprofiler2, org.Mm.eg.db / org.Hs.eg.db, GOSemSim, escape |
+| Visualization | ggplot2, ggrepel, cowplot, patchwork, viridis, RColorBrewer, ComplexHeatmap, circlize, Nebulosa, dittoSeq, EnhancedVolcano, clustree, ggridges, plotly, ragg |
+| Data / infrastructure | dplyr, tidyr, tidyverse, data.table, Matrix, future, BiocParallel, reticulate, devtools, remotes, pkgbuild |
+
+**Install order:** BPCells before monocle3. GitHub sources are bnprks/BPCells, cole-trapnell-lab/monocle3, chris-mcginnis-ucsf/DoubletFinder, quadbio/Pando, cole-trapnell-lab/cicero-release and satijalab/seurat-wrappers.
+
+The legacy reader uses `qs` 0.27.3 and `stringfish` 0.15.8, built from source in the isolated library only.
+
+---
+
+## 4. Quick Start
+
+### Existing machine (packages already installed)
+```r
+source("fmjlab_compendium.R")   # RUN_INSTALL = FALSE (default)
+```
+This verifies packages, loads the analysis environment, then converts and loads the object.
+
+### Fresh machine
+1. Open a **fresh, interactive** R session.
+2. Edit the top of the script:
+   ```r
+   RUN_INSTALL        <- TRUE
+   ALLOW_LEGACY_SETUP <- TRUE
+   ```
+3. Run `source("fmjlab_compendium.R")`.
+4. Complete each Windows installer (R 4.3.3, Rtools43) when prompted. Leave the registry and file-association options **unchecked**.
+5. Reset both switches to `FALSE`.
+
+### Data-loading workflow
+```r
+source("step1_setup_validate.R")      # validate paths and files
+source("step2_inspect_data.R")        # check coordinate format
+source("step3_load_single_sample.R")  # test one sample
+source("load_all_samples.R")          # build all samples
+```
+
+---
+
+## 5. Configuration Switches
+
+| Variable | Default | Function |
+|---|---|---|
+| `RUN_INSTALL` | `FALSE` | Install missing CRAN, Bioconductor and GitHub packages |
+| `RUN_VERIFY` | `TRUE` | Load every package in a clean subprocess and report versions |
+| `RUN_LOAD` | `TRUE` | Attach analysis libraries |
+| `RUN_CONVERSION` | `TRUE` | Convert `.qs` to `.qs2` and load the object |
+| `ALLOW_LEGACY_SETUP` | `FALSE` | Permit installing R 4.3.3 and Rtools43 |
+| `REUSE_EXISTING_QS2` | `TRUE` | Reuse an existing `.qs2` without checking whether the source changed |
+| `LOAD_OBJECT_CLASSES` | `TRUE` | Preload object-class namespaces before reading |
+| `TRANSFER_TEMP_DIR` | `tempdir()` | Location of the uncompressed RDS transfer; point to a drive with space |
+
+Global options: `timeout = 1800`, `Ncpus = 4`, `set.seed(1234)`, and `future.globals.maxSize = Inf` (removes the size guard but adds no RAM).
+
+**Edit these paths before running:**
+```r
+input_file <- "E:/ST_hypo_study/Bioinformatics Core/visium_analysis_output/objects/merged_filt_KNDy_reclassified.qs"
+basedir    <- "F:/Mouse Brain-Fahd/Bioinformatics Core"
+```
+
+---
+
+## 6. Pipeline Modules
 
 ### 6.1 Environment and `.qs` → `.qs2` conversion
 1. Verify all packages (`OK` / `FAILED` table with versions).
