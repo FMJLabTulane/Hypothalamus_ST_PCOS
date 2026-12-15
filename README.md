@@ -275,7 +275,4 @@ Key tables:
 ---
 
 ## 12. Citation, License, Contact
-
-**Cite:** Qadir F, et al. *"Enter name of paper here."* (year).
-**License:** (add, e.g., MIT or CC-BY 4.0)
-**Contact:** Fahd Qadir, FMJLab (postdoctoral lab), [institution, city, state]
+Fahd qadir (mqadir@tulane.edu)
